@@ -42,6 +42,13 @@ class MedioPagoCreate(MedioPagoBase):
 class MedioPagoCombo(BaseModel):
     id: int = Field(alias="id")
     tipo: str = Field(alias="tipo", max_length=20)
+    # idBanco/banco: si vienen llenos, el consumidor (ej. formulario de
+    # Prestamos) resuelve "de que banco sale/entra el dinero" directo del
+    # medio de pago elegido, sin pedirlo aparte - ver id_banco en
+    # model_medio.py sobre por que solo los medios tipo Transferencia/Tarjeta
+    # lo llevan.
+    id_banco: Optional[int] = Field(None, alias="idBanco")
+    banco: Optional[BancoSimple] = None
 
     model_config = ConfigDict(
     from_attributes=True,

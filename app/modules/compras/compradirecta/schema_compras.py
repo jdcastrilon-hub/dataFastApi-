@@ -31,7 +31,19 @@ class CompraBase(BaseModel):
     imp_neto : Decimal= Field(alias="impNeto")
     imp_descuento : Decimal= Field(alias="impDescuento")
     imp_total : Decimal= Field(alias="impTotal")
-    observacion: Optional[str] = Field(alias="observaciones", max_length=250)
+    # default="" (no solo Optional): sin esto, si el frontend omite la clave
+    # (FormControl en undefined -> JSON.stringify la descarta) Pydantic exige
+    # el campo (422 "Field required"), y si manda explicitamente null,
+    # t_compras.observaciones es NOT NULL y revienta con un IntegrityError -
+    # ambos casos reales, confirmados en vivo (bug reportado: Observacion no
+    # deberia ser obligatoria). Se coalesce igual en el repository (obj.observacion
+    # or "") porque el default de Pydantic solo aplica cuando la clave esta
+    # ausente, no cuando llega explicitamente en null.
+    observacion: Optional[str] = Field(default="", alias="observaciones", max_length=250)
+    # Solo indica como se digito el costo de esta compra (neto o con IVA
+    # incluido) - td_compras.costo_unit sigue siendo siempre neto, esto no
+    # cambia su significado. Ver migracion 7c3e9a2f1b56.
+    costo_incluye_iva: bool = Field(False, alias="costoIncluyeIva")
     impuesto1 : str = Field(alias="impuesto1", max_length=6)
     valor_impuesto1 : Decimal= Field(alias="valorImpuesto1")
     impuesto2 : str = Field(alias="impuesto2", max_length=6)

@@ -10,7 +10,9 @@ def _limitar_logs(logs: list) -> list:
 
 # Obtener todas las bodegas ordenadas de mayor a menor
 def get_medios_pago(db: Session):
-    return db.query(model_medio.MedioPago).order_by(model_medio.MedioPago.orden).all()
+    return db.query(model_medio.MedioPago)\
+        .options(joinedload(model_medio.MedioPago.banco))\
+        .order_by(model_medio.MedioPago.orden).all()
 
 #Paginacion (filtrada por empresa, a diferencia del combo de arriba que es global)
 def get_medios_pago_paginated(db: Session, page: int, size: int, idempresa: int, texto: str = None):

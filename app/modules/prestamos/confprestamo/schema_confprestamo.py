@@ -1,8 +1,8 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import List
 
-from app.modules.tesoreria.catalogos.periodicidad.schema_periodicidad import PeriodicidadCombo
-from app.modules.tesoreria.catalogos.formulaprestamo.schema_formulaprestamo import FormulaPrestamoCombo
+from app.modules.prestamos.catalogos.periodicidad.schema_periodicidad import PeriodicidadCombo
+from app.modules.prestamos.catalogos.formulaprestamo.schema_formulaprestamo import FormulaPrestamoCombo
 
 
 # Configuracion de Prestamos: singleton por empresa (patron m_confcomercial).

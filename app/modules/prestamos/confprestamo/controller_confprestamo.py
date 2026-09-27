@@ -6,11 +6,11 @@ from app.core.auth import security
 from app.core.auth.permisos import verificar_permiso
 
 # Codigo del formulario en md_menu (matriz de permisos)
-MENU_CODIGO = "TES_CONFPREST"
+MENU_CODIGO = "PRE_CONFPREST"
 
 router = APIRouter(
-    prefix="/tesoreria/confprestamo",
-    tags=["Tesoreria - Configuracion de Prestamos"])
+    prefix="/prestamos/confprestamo",
+    tags=["Prestamos - Configuracion"])
 
 
 @router.get("/search", response_model=schema_confprestamo.ConfPrestamoBase)

@@ -49,9 +49,13 @@ from app.modules.comercial.monitoroperaciones.controller_monitor import router a
 from app.modules.tesoreria.conceptos.controller_conceptos import router as conceptos
 from app.modules.tesoreria.catalogos.bancos.controller_banco import router as bancos
 from app.modules.tesoreria.monitor.controller_monitor import router as monitortesoreria
-from app.modules.tesoreria.catalogos.periodicidad.controller_periodicidad import router as periodicidad
-from app.modules.tesoreria.catalogos.formulaprestamo.controller_formulaprestamo import router as formulaprestamo
-from app.modules.tesoreria.confprestamo.controller_confprestamo import router as confprestamo
+# Prestamos: modulo independiente (ver migracion 32c2b1031f55), no cuelga de Tesoreria
+from app.modules.prestamos.catalogos.periodicidad.controller_periodicidad import router as periodicidad
+from app.modules.prestamos.catalogos.formulaprestamo.controller_formulaprestamo import router as formulaprestamo
+from app.modules.prestamos.catalogos.moneda.controller_moneda import router as moneda
+from app.modules.prestamos.confprestamo.controller_confprestamo import router as confprestamo
+from app.modules.prestamos.contratos.controller_prestamo import router as prestamos
+from app.modules.prestamos.monitor.controller_monitor import router as monitorprestamos
 from app.modules.comercial.confcomercial.controller_confcomercial import router as confcomercial
 from app.modules.comercial.devolucionventas.controller_devolucionventa import router as devolucionventas
 from app.modules.comercial.motivosdevolucionventa.controller_motivodevolucionventa import router as motivosdevolucionventa
@@ -132,6 +136,9 @@ app.include_router(monitortesoreria)
 app.include_router(periodicidad)
 app.include_router(formulaprestamo)
 app.include_router(confprestamo)
+app.include_router(moneda)
+app.include_router(prestamos)
+app.include_router(monitorprestamos)
 app.include_router(confcomercial)
 app.include_router(confcompras)
 app.include_router(categoriasxutilidad)

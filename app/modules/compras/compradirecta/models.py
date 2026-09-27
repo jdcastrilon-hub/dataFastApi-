@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, BigInteger, String, Date, DateTime, Numeric, JSON, ForeignKey, Sequence
+from sqlalchemy import Column, Integer, BigInteger, String, Date, DateTime, Numeric, JSON, ForeignKey, Sequence, Boolean
 from sqlalchemy.orm import relationship
 from app.database import Base
 import datetime
@@ -29,6 +29,12 @@ class Compra(Base):
     imp_total = Column(Numeric(14, 2), nullable=False)
     
     observaciones = Column(String(250), nullable=False)
+    # Solo indica COMO se digito el costo de esta compra (neto o con IVA
+    # incluido) para que al ver/editar despues la grilla muestre los numeros
+    # tal como estaban en la factura original - costo_unit en td_compras sigue
+    # siendo siempre neto, esto no cambia su significado. Ver migracion
+    # 7c3e9a2f1b56.
+    costo_incluye_iva = Column(Boolean, nullable=False, default=False)
     
     # Impuestos
     impuesto1 = Column(String(6), nullable=False)

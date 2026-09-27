@@ -11,8 +11,8 @@ from app.core.auth import security
 # CRUD ni MENU_CODIGO. Que formulas ve cada empresa se administra en
 # /tesoreria/confprestamo.
 router = APIRouter(
-    prefix="/tesoreria/formulaprestamo",
-    tags=["Tesoreria - Formula de Prestamo"])
+    prefix="/prestamos/formulaprestamo",
+    tags=["Prestamos - Formula de Prestamo"])
 
 
 @router.get("/listAll", response_model=List[schema_formulaprestamo.FormulaPrestamoCombo])

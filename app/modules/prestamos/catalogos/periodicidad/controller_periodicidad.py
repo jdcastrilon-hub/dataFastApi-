@@ -10,8 +10,8 @@ from app.core.auth import security
 # no hay pantalla CRUD ni MENU_CODIGO. Que periodicidades ve cada empresa se
 # administra en /tesoreria/confprestamo.
 router = APIRouter(
-    prefix="/tesoreria/periodicidad",
-    tags=["Tesoreria - Periodicidad"])
+    prefix="/prestamos/periodicidad",
+    tags=["Prestamos - Periodicidad"])
 
 
 @router.get("/listAll", response_model=List[schema_periodicidad.PeriodicidadCombo])

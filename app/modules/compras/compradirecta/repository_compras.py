@@ -153,7 +153,11 @@ def create_compra(db: Session, obj: schema_compras.CompraCreate) :
             imp_neto =obj.imp_neto,
             imp_descuento =obj.imp_descuento,
             imp_total =obj.imp_total,
-            observaciones = obj.observacion,
+            # or "": el default="" del schema solo aplica si la clave viene
+            # ausente, no si llega explicitamente en null (t_compras.observaciones
+            # es NOT NULL) - ver nota en schema_compras.py.
+            observaciones = obj.observacion or "",
+            costo_incluye_iva = obj.costo_incluye_iva,
             impuesto1 = obj.impuesto1,
             valor_impuesto1 = obj.valor_impuesto1,
             impuesto2 = obj.impuesto2,
@@ -230,7 +234,8 @@ def update_compra(db: Session, id_trans: int, obj: schema_compras.CompraCreate):
         bd_compra.imp_neto = obj.imp_neto
         bd_compra.imp_descuento = obj.imp_descuento
         bd_compra.imp_total = obj.imp_total
-        bd_compra.observaciones = obj.observacion
+        bd_compra.observaciones = obj.observacion or ""
+        bd_compra.costo_incluye_iva = obj.costo_incluye_iva
         bd_compra.impuesto1 = obj.impuesto1
         bd_compra.valor_impuesto1 = obj.valor_impuesto1
         

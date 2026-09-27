@@ -1,8 +1,8 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.modules.tesoreria.catalogos.periodicidad import repository_periodicidad
-from app.modules.tesoreria.catalogos.formulaprestamo import repository_formulaprestamo
+from app.modules.prestamos.catalogos.periodicidad import repository_periodicidad
+from app.modules.prestamos.catalogos.formulaprestamo import repository_formulaprestamo
 from . import schema_confprestamo
 
 
