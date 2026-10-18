@@ -20,14 +20,18 @@ def obtener_confcomercial(
     roles = repository_confcomercial.get_roles_descuento(db, contexto.id_emp)
     roles_dto = [schema_confcomercial.DctoRolBase.model_validate(r) for r in roles]
 
+    bloqueado = repository_confcomercial.existen_precios(db, contexto.id_emp)
+
     if db_conf is None:
         return schema_confcomercial.ConfComercialBase(
             idEmp=contexto.id_emp,
-            rolesDescuento=roles_dto
+            rolesDescuento=roles_dto,
+            precioIncluyeIvaBloqueado=bloqueado
         )
 
     data = schema_confcomercial.ConfComercialBase.model_validate(db_conf)
     data.roles_descuento = roles_dto
+    data.precio_incluye_iva_bloqueado = bloqueado
     return data
 
 

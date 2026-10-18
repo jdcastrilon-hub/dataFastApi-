@@ -13,6 +13,10 @@ class ConfComercial(Base):
 
     id_emp = Column(Integer, ForeignKey("public.md_empresas.id_emp"), primary_key=True)
     precio_cero_editable = Column(Boolean, nullable=False, default=False)
+    # Marca unica por empresa: las listas de precios guardan precios CON IVA
+    # (true) o NETOS (false, comportamiento historico). Se bloquea desde la app
+    # una vez que la empresa tiene algun precio cargado (ver repository_confcomercial).
+    precio_incluye_iva = Column(Boolean, nullable=False, default=False)
     # Placeholders sin funcionalidad propia todavia (reimpresion de factura,
     # devolucion de venta) - agregados a peticion explicita para no migrar de
     # nuevo cuando esas pantallas se construyan.

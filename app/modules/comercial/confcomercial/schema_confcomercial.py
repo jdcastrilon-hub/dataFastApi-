@@ -37,6 +37,12 @@ class DctoRolBase(BaseModel):
 class ConfComercialBase(BaseModel):
     id_emp: Optional[int] = Field(None, alias="idEmp")
     precio_cero_editable: bool = Field(False, alias="precioCeroEditable")
+    # Como se guardan los precios de las listas de esta empresa: con IVA incluido
+    # (true) o netos (false). Solo cambia mientras la empresa no tenga precios.
+    precio_incluye_iva: bool = Field(False, alias="precioIncluyeIva")
+    # Solo lectura (lo calcula el GET, se ignora al guardar): true si la empresa
+    # ya tiene precios cargados y por lo tanto precio_incluye_iva no se puede cambiar.
+    precio_incluye_iva_bloqueado: bool = Field(False, alias="precioIncluyeIvaBloqueado")
     # Placeholders: sin funcionalidad propia todavia (reimpresion de factura,
     # devolucion de venta) - ver project_data_confcomercial.
     reimpresion_factura_permitida: bool = Field(False, alias="reimpresionFacturaPermitida")

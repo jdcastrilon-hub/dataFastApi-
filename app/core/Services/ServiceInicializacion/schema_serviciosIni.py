@@ -19,6 +19,11 @@ class StockDisponibleCompraResponse(BaseModel):
     # funcion SQL comprasdisponiblexbodega. None = nada configurado en ningun
     # nivel (no sugiere, no es lo mismo que 0%).
     porc_utilidad: Optional[Decimal] = None
+    # Precio de venta vigente del articulo en la lista general de la empresa,
+    # siempre CON IVA (Compra captura el precio con IVA). None = sin precio cargado.
+    precio_venta_actual: Optional[Decimal] = None
+    # True si el articulo ya tiene costo > 0 en alguna bodega ("ya se compro").
+    tiene_costo_previo: bool = False
 
 # Esquema venta Disponible
 class StockDisponibleResponse(BaseModel):

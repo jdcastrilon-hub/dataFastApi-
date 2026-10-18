@@ -29,7 +29,9 @@ def get_compra_disponible(db: Session, id_articulo: int,id_codbarra: int, bodega
                 s.costo AS "costo",
                 s.impuesto AS "impuesto",
                 s.porcentaje AS "porcentaje",
-                s.porc_utilidad AS "porc_utilidad"
+                s.porc_utilidad AS "porc_utilidad",
+                s.precio_venta_actual AS "precio_venta_actual",
+                s.tiene_costo_previo AS "tiene_costo_previo"
             FROM comprasdisponiblexbodega(:param_articulo_id, :param_id_codbarra, :param_bodega_id, :param_estado_id, :param_id_proveedor) AS s
         """)
 
