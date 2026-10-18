@@ -59,6 +59,20 @@ def get_resumen_cierre(db: Session, id_turno: int):
     if not turno.status:
         raise HTTPException(status_code=400, detail="Este turno ya esta cerrado")
 
+    # Arqueo ciego: sin conteo entregado no se devuelve ningun valor del sistema
+    # (ni lineas, ni efectivo esperado) - no basta con ocultarlo en el frontend.
+    if turno.imp_arqueo is None:
+        return {
+            "id_turno": id_turno,
+            "imp_base": turno.imp_base or 0,
+            "nom_caja": turno.caja.nom_caja if turno.caja else "",
+            "arqueo_registrado": False,
+            "imp_arqueo": None,
+            "efectivo_sistema": None,
+            "diferencia_arqueo": None,
+            "lineas": []
+        }
+
     query = text("""
         SELECT ta.concepto, ta.id_mediopago, mp.tipo AS nombre_mediopago, ta.signo,
                SUM(ta.importe) AS importe_sistema
@@ -70,12 +84,47 @@ def get_resumen_cierre(db: Session, id_turno: int):
     """)
     lineas = db.execute(query, {"id_turno": id_turno}).mappings().all()
 
+    # Lo que deberia haber fisicamente en caja: base + todo lo que movio el
+    # efectivo en el turno (los importes de td_abrirturno ya traen su signo).
+    # "Efectivo" se identifica por el nombre del medio, igual que venta-pos.
+    efectivo_sistema = (turno.imp_base or 0) + sum(
+        (l["importe_sistema"] for l in lineas if l["nombre_mediopago"] == "Efectivo"), 0)
+
     return {
         "id_turno": id_turno,
         "imp_base": turno.imp_base or 0,
         "nom_caja": turno.caja.nom_caja if turno.caja else "",
+        "arqueo_registrado": True,
+        "imp_arqueo": turno.imp_arqueo,
+        "efectivo_sistema": efectivo_sistema,
+        "diferencia_arqueo": turno.imp_arqueo - efectivo_sistema,
         "lineas": lineas
     }
+
+
+# Registra el arqueo ciego del turno (conteo de efectivo previo a ver el valor
+# del sistema). Sin reconteo: el UPDATE solo aplica si imp_arqueo IS NULL, asi
+# que dos clics o dos pestañas simultaneas no pueden sobreescribirlo. El turno
+# debe ser de la empresa activa (m_cajas.id_emp) y seguir abierto.
+def registrar_arqueo(db: Session, id_emp: int, usuario: str, obj: schema_cierreturno.ArqueoCreate):
+    turno = db.query(model_turno.TAbrirTurno).filter(
+        model_turno.TAbrirTurno.id == obj.id_turno
+    ).options(joinedload(model_turno.TAbrirTurno.caja)).first()
+
+    if not turno or not turno.caja or turno.caja.id_emp != id_emp:
+        raise HTTPException(status_code=404, detail="Turno no encontrado")
+    if not turno.status:
+        raise HTTPException(status_code=400, detail="Este turno ya esta cerrado")
+
+    registrado = db.execute(text("""
+        UPDATE t_abrirturno
+        SET imp_arqueo = :imp, fecha_arqueo = now(), usuario_arqueo = :usuario
+        WHERE id = :id_turno AND imp_arqueo IS NULL AND status = true
+    """), {"imp": obj.imp_arqueo, "usuario": usuario, "id_turno": obj.id_turno}).rowcount
+    db.commit()
+
+    if not registrado:
+        raise HTTPException(status_code=400, detail="Este turno ya tiene un arqueo registrado")
 
 
 # Nivel 2 del drill-down de cierre: facturas individuales detras de una fila
@@ -89,6 +138,15 @@ def get_resumen_cierre(db: Session, id_turno: int):
 # nuevo en el frontend) pero id_referencia apunta a t_movcajas, no a t_facturas,
 # asi que necesita su propio JOIN. "tipo" le dice al frontend cual es cual.
 def get_detalle_concepto(db: Session, id_turno: int, concepto: str, id_mediopago: int, signo: int):
+    # Mismo criterio de arqueo ciego que get_resumen_cierre: un turno ABIERTO sin
+    # arqueo no puede ver el detalle del sistema. Los turnos ya cerrados siguen
+    # consultables (incluidos los anteriores al arqueo, que no tienen imp_arqueo).
+    turno = db.query(model_turno.TAbrirTurno).filter(model_turno.TAbrirTurno.id == id_turno).first()
+    if not turno:
+        raise HTTPException(status_code=404, detail="Turno no encontrado")
+    if turno.status and turno.imp_arqueo is None:
+        raise HTTPException(status_code=400, detail="Primero debes registrar el arqueo del turno")
+
     if concepto in ("IngresoCaja", "GastoCaja"):
         query = text("""
             SELECT ta.fecha, ta.id_referencia AS id_trans, ta.importe,
@@ -139,6 +197,14 @@ def get_cierre_by_id(db: Session, id: int):
 # y llama sp_comercial_cierreturno, que traslada el dinero a p_movimientocajas y
 # marca el turno como cerrado (t_abrirturno.status = false).
 def create_cierre(db: Session, obj: schema_cierreturno.CierreTurnoCreate):
+    # No se puede cerrar saltandose el arqueo ciego (ej. llamando la API directo).
+    # Antes del try: este error no es de BD, el except de abajo asume e.orig.
+    turno = db.query(model_turno.TAbrirTurno).filter(model_turno.TAbrirTurno.id == obj.id_turno).first()
+    if not turno:
+        raise HTTPException(status_code=404, detail="Turno no encontrado")
+    if turno.imp_arqueo is None:
+        raise HTTPException(status_code=400, detail="Debes registrar el arqueo del turno antes de cerrarlo")
+
     try:
         logs_dict = _limitar_logs([log.model_dump() for log in obj.logs])
 
@@ -151,6 +217,7 @@ def create_cierre(db: Session, obj: schema_cierreturno.CierreTurnoCreate):
             imp_total=obj.imp_total,
             descuadre=obj.descuadre,
             imp_descuadre=obj.imp_descuadre,
+            imp_arqueo_ciego=turno.imp_arqueo,
             logs=logs_dict,
             fecha_mod=obj.fecha_mod
         )

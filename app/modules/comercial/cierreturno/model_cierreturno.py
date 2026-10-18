@@ -26,6 +26,8 @@ class TCierreTurno(Base):
     imp_total = Column(Numeric(14, 2), nullable=False, default=0)
     descuadre = Column(Boolean, nullable=False, default=False)
     imp_descuadre = Column(Numeric(14, 2), nullable=False, default=0)
+    # Copia de t_abrirturno.imp_arqueo (conteo ciego de efectivo) para auditoria.
+    imp_arqueo_ciego = Column(Numeric(14, 2), nullable=True)
     fecha_mod = Column(DateTime, nullable=False, default=datetime.utcnow)
     logs = Column(JSON, nullable=True)
 

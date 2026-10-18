@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 from datetime import date, datetime
 from typing import List, Optional, Any
@@ -26,6 +27,8 @@ class CajaBase(BaseModel):
     # Solo aplica cuando cajapos=true - maximas horas que un turno de esta caja
     # puede quedar abierto antes de considerarse vencido.
     horas_turno: Optional[int] = Field(None, alias="horasTurno")
+    # Base sugerida al abrir turno (solo cajas POS) - editable por el cajero.
+    imp_base_sugerida: Optional[Decimal] = Field(None, alias="impBaseSugerida")
     status: bool = Field(alias="status")
     id_cliente : int = Field(alias="idCliente")
     id_bodega : int = Field(alias="idBodega")
@@ -50,6 +53,7 @@ class CajaCombo(BaseModel):
     id : int = Field(alias="idCaja")
     cod_caja: str = Field(alias="codCaja", max_length=15)
     nom_caja: str = Field(alias="nomCaja", max_length=100)
+    imp_base_sugerida: Optional[Decimal] = Field(None, alias="impBaseSugerida")
 
     model_config = ConfigDict(
         from_attributes=True,

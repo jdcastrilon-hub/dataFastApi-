@@ -79,6 +79,7 @@ def update_caja(db: Session, id: int, obj: schema_cajas.CajaCreate):
         db_caja.nom_caja = obj.nom_caja
         db_caja.cajapos = obj.cajapos
         db_caja.horas_turno = obj.horas_turno
+        db_caja.imp_base_sugerida = obj.imp_base_sugerida
         db_caja.status = obj.status
         db_caja.id_cliente = obj.id_cliente
         db_caja.id_bodega = obj.id_bodega
@@ -128,6 +129,7 @@ def create_caja(db: Session, obj: schema_cajas.CajaCreate):
         nom_caja=obj.nom_caja,
         cajapos=obj.cajapos,
         horas_turno=obj.horas_turno,
+        imp_base_sugerida=obj.imp_base_sugerida,
         id_cliente=obj.id_cliente,
         id_bodega=obj.id_bodega,
         id_estado=obj.id_estado,

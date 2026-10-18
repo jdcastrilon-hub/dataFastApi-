@@ -109,6 +109,19 @@ def create_turno(db: Session, obj: squema_turno.TurnoCreate):
             detail=f"Ya tienes un turno abierto (Nro. {turno_abierto.id}). Debes cerrarlo antes de abrir uno nuevo."
         )
 
+    # No se abre un turno con fecha anterior a hoy. La comparacion se hace en la BD
+    # (misma zona horaria de sesion con la que se guarda fec_doc, America/Bogota)
+    # y no con date.today() de Python: el cliente manda la fecha como ISO en UTC y,
+    # pasadas las 7pm hora Colombia, su fecha UTC ya es la del dia siguiente.
+    fecha_turno, hoy = db.execute(
+        text("SELECT CAST(:fec AS timestamptz)::date, current_date"), {"fec": obj.fec_doc}
+    ).one()
+    if fecha_turno < hoy:
+        raise HTTPException(
+            status_code=400,
+            detail=f"No se puede abrir un turno con fecha anterior a hoy ({hoy.strftime('%d/%m/%Y')})."
+        )
+
     nro_docum = _siguiente_nro_turno(db, obj.id_caja)
     # Convertimos la lista de objetos LogEntry a una lista de diccionarios
     logs_dict = [log.model_dump() for log in obj.logs]

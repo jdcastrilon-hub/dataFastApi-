@@ -25,5 +25,12 @@ class TAbrirTurno(Base):
     fecha_mod = Column(DateTime, nullable=False, default=datetime.utcnow)
     logs = Column(JSON, nullable=True)
 
+    # Arqueo ciego (conteo de efectivo previo al cierre, sin reconteo): NULL = el
+    # cajero todavia no lo entrego. Lo escribe cierreturno/arqueo, ver
+    # repository_cierreturno.registrar_arqueo.
+    imp_arqueo = Column(Numeric(14, 2), nullable=True)
+    fecha_arqueo = Column(DateTime, nullable=True)
+    usuario_arqueo = Column(String(16), nullable=True)
+
     caja = relationship("MCaja", back_populates="turnos")
 

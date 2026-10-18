@@ -51,6 +51,8 @@ class CierreTurnoBase(BaseModel):
     imp_total: Decimal = Field(alias="impTotal")
     descuadre: bool = Field(alias="descuadre")
     imp_descuadre: Decimal = Field(alias="impDescuadre")
+    # Solo lectura: lo escribe el backend al cerrar (copia de t_abrirturno.imp_arqueo).
+    imp_arqueo_ciego: Optional[Decimal] = Field(None, alias="impArqueoCiego")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
     logs: List[LogEntry] = Field(default=[])
     detalles: List[DetalleCierreTurno] = Field(default=[], alias="detalles")
@@ -85,9 +87,24 @@ class ResumenCierre(BaseModel):
     id_turno: int = Field(alias="idTurno")
     imp_base: Decimal = Field(alias="impBase")
     nom_caja: str = Field(alias="nomCaja")
+    # Arqueo ciego: mientras el turno no tenga arqueo, "lineas" va vacio y los
+    # campos de abajo en None - el valor del sistema no sale del backend antes
+    # de que el cajero entregue su conteo.
+    arqueo_registrado: bool = Field(False, alias="arqueoRegistrado")
+    imp_arqueo: Optional[Decimal] = Field(None, alias="impArqueo")
+    # Lo que deberia haber fisicamente en caja: base + movimientos en efectivo.
+    efectivo_sistema: Optional[Decimal] = Field(None, alias="efectivoSistema")
+    diferencia_arqueo: Optional[Decimal] = Field(None, alias="diferenciaArqueo")
     lineas: List[ResumenCierreLinea] = Field(default=[])
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+
+class ArqueoCreate(BaseModel):
+    id_turno: int = Field(alias="idTurno")
+    imp_arqueo: Decimal = Field(alias="impArqueo", ge=0)
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 # --- Paginacion (lista de cierres ya realizados) ---

@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Integer, String, JSON, ForeignKeyConstraint
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Integer, Numeric, String, JSON, ForeignKeyConstraint
 from sqlalchemy.orm import relationship, foreign
 from app.database import Base
 
@@ -22,6 +22,9 @@ class MCaja(Base):
     # abierto antes de considerarse vencido (ver TAbrirTurno.fecha_apertura /
     # repository_turno.validar_turnoxusuario). Nullable: sin limite si no se define.
     horas_turno = Column(Integer, nullable=True)
+    # Base (fondo) sugerida al abrir turno en esta caja - solo precarga el campo,
+    # el cajero la puede cambiar (ver form-turnos). Nullable: sin sugerencia.
+    imp_base_sugerida = Column(Numeric(14, 2), nullable=True)
     fecha_mod = Column(DateTime, nullable=False, default=datetime.utcnow)
     logs = Column(JSON, nullable=True)
 

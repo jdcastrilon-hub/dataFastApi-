@@ -32,6 +32,22 @@ def resumen_cierre(
     return repository_cierreturno.get_resumen_cierre(db, id_turno=idTurno)
 
 
+@router.post("/arqueo")
+def registrar_arqueo(
+    arqueo: schema_cierreturno.ArqueoCreate,
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Arqueo ciego: guarda el conteo de efectivo del cajero ANTES de que vea el
+    valor del sistema. Una sola vez por turno (sin reconteo); despues de esto,
+    /resumen ya devuelve las lineas y la diferencia."""
+    repository_cierreturno.registrar_arqueo(db, id_emp=contexto.id_emp, usuario=contexto.usuario.usuario, obj=arqueo)
+    return {
+        "status": "success",
+        "message": "Arqueo registrado",
+        "data": None
+    }
+
+
 @router.get("/detalleconcepto", response_model=list[schema_cierreturno.DetalleConceptoLinea])
 def detalle_concepto(
     idTurno: int,
