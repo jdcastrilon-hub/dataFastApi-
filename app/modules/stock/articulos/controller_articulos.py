@@ -34,9 +34,9 @@ def existe_articulo_con_lote(db: Session = Depends(get_db), contexto: security.C
     return repository_articulos.existe_articulo_con_lote(db, contexto.id_emp)
 
 @router.get("/search", response_model=schema_articulos.ArticulosBase)
-def obtener_bodega(id_articulo: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    """Busca un articulo específico x ID."""
-    bd_articulo = repository_articulos.get_articulo(db, id_articulo=id_articulo)
+def obtener_bodega(id_articulo: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Busca un articulo específico x ID, dentro de la empresa activa."""
+    bd_articulo = repository_articulos.get_articulo(db, id_articulo=id_articulo, id_emp=contexto.id_emp)
     if bd_articulo is None:
         raise HTTPException(status_code=404, detail="Articulo no encontrado")
     return bd_articulo
@@ -45,15 +45,15 @@ def obtener_bodega(id_articulo: int, db: Session = Depends(get_db), usuario_aute
 def search_articulos(
     query: str,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    return repository_articulos.find_codigoBarra_by_query(db,query)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    return repository_articulos.find_codigoBarra_by_query(db, query, contexto.id_emp)
 
 @router.get("/searchCodigoStock", response_model=List[schema_articulos.ArticuloSearchCodigoStock])
 def search_articulos(
     query: str,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    return repository_articulos.find_articulos_by_query(db,query)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    return repository_articulos.find_articulos_by_query(db, query, contexto.id_emp)
 
 #Validar si existe un codigo de barra para un articulo
 @router.get("/searchArticuloByCodigoBarra", response_model=schema_articulos.GeneracionCodigoBarra)

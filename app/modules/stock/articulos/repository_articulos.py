@@ -35,9 +35,14 @@ def _obtener_cod_articulo(db: Session, negocio, cod_articulo_manual):
 
     return repository_numerador.formatear_numerador(siguiente)
 
-# Obtener un articulo por ID
-def get_articulo(db: Session, id_articulo: int):
-    return db.query(model_articulos.Articulo).filter(model_articulos.Articulo.id_articulo == id_articulo).options(joinedload(model_articulos.Articulo.objnegocio)).first()
+# Obtener un articulo por ID - filtrado por empresa activa: sin esto, cualquier
+# usuario autenticado podia leer el articulo de OTRA empresa con solo adivinar
+# su id_articulo (fuga cross-tenant real, reportada 2026-09-28).
+def get_articulo(db: Session, id_articulo: int, id_emp: int):
+    return db.query(model_articulos.Articulo).filter(
+        model_articulos.Articulo.id_articulo == id_articulo,
+        model_articulos.Articulo.id_emp == id_emp
+    ).options(joinedload(model_articulos.Articulo.objnegocio)).first()
 
 # Usado por Compra Directa (y cualquier grilla similar) para decidir si vale la
 # pena mostrar la columna "Lote" - no existe un flag de "la empresa maneja
@@ -47,10 +52,13 @@ def existe_articulo_con_lote(db: Session, id_emp: int) -> bool:
         .filter(model_articulos.Articulo.id_emp == id_emp, model_articulos.Articulo.maneja_lote == True)\
         .first() is not None
 
-def find_codigoBarra_by_query(db: Session, query: str):
+def find_codigoBarra_by_query(db: Session, query: str, id_emp: int):
         # Creamos el patrón para el LIKE: %query%
         search_filter = f"%{query}%"
 
+        # Filtrado por empresa activa (Articulo.id_emp): sin esto, el buscador de
+        # articulos de Compra Directa devolvia coincidencias de CUALQUIER empresa
+        # (fuga cross-tenant real, reportada 2026-09-28).
         return (
             db.query(
                 model_articulos.CodigosBarra.id_articulo.label("idArticulo"),
@@ -61,6 +69,7 @@ def find_codigoBarra_by_query(db: Session, query: str):
             )
             .join(model_articulos.Articulo, model_articulos.Articulo.id_articulo == model_articulos.CodigosBarra.id_articulo)
             .filter(
+                model_articulos.Articulo.id_emp == id_emp,
                 model_articulos.CodigosBarra.estado == True,
                 or_(
                     model_articulos.CodigosBarra.cod_barra.ilike(search_filter),
@@ -72,10 +81,12 @@ def find_codigoBarra_by_query(db: Session, query: str):
             .all()
         )
 
-def find_articulos_by_query(db: Session, query: str):
+def find_articulos_by_query(db: Session, query: str, id_emp: int):
         # Creamos el patrón para el LIKE: %query%
         search_filter = f"%{query}%"
 
+        # Mismo filtrado por empresa activa que find_codigoBarra_by_query (ver
+        # comentario ahi) - este otro buscador tenia la misma fuga.
         return (
             db.query(
                 model_articulos.Articulo.id_articulo.label("idArticulo"),
@@ -84,6 +95,7 @@ def find_articulos_by_query(db: Session, query: str):
                 model_articulos.Articulo.maneja_lote.label("manejaLote")
             )
             .filter(
+                model_articulos.Articulo.id_emp == id_emp,
                 or_(
                     model_articulos.Articulo.cod_articulo.ilike(search_filter),
                     model_articulos.Articulo.nom_articulo.ilike(search_filter),
