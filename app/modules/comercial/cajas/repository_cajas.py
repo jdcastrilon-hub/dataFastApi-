@@ -2,12 +2,31 @@ from fastapi import HTTPException
 from sqlalchemy import String, cast, desc, or_, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session , joinedload
+from app.exceptions import TransaccionValidationError
 from . import model_cajas, schema_cajas
 
 MAX_LOGS_AUDITORIA = 10
 
 def _limitar_logs(logs: list) -> list:
     return logs[-MAX_LOGS_AUDITORIA:]
+
+def _validar_estado_venta(db: Session, id_emp: int, cajapos: bool, id_estado: int) -> None:
+    """
+    Una caja POS vende siempre desde un unico estado, y ese estado debe sumar en
+    el tipo de disponibilidad VENTAS (ver docs/tecnica/specs/stock/
+    disponibilidad-y-valoracion-por-estado.md). Solo aplica con POS activo: en
+    una caja sin POS el estado no se usa (puede venir en 0).
+    """
+    if not cajapos:
+        return
+    suma = db.execute(
+        text("SELECT public.stock_estado_suma_en_tipo(:id_emp, :id_estado, 'VENTAS')"),
+        {"id_emp": id_emp, "id_estado": id_estado}
+    ).scalar()
+    if not suma:
+        raise TransaccionValidationError(
+            "ERR_VAL: El estado de la caja POS debe ser un estado disponible para ventas."
+        )
 
 
 #Paginacion
@@ -74,6 +93,8 @@ def update_caja(db: Session, id: int, obj: schema_cajas.CajaCreate):
         if not db_caja:
             raise HTTPException(status_code=404, detail="Caja no encontrada")
 
+        _validar_estado_venta(db, db_caja.id_emp, obj.cajapos, obj.id_estado)
+
         db_caja.id_sucursal_emp = obj.id_sucursal_emp
         db_caja.cod_caja = obj.cod_caja
         db_caja.nom_caja = obj.nom_caja
@@ -121,6 +142,7 @@ def create_caja(db: Session, obj: schema_cajas.CajaCreate):
 
     # Convertimos la lista de objetos LogEntry a una lista de diccionarios
     logs_dict = _limitar_logs([log.model_dump() for log in obj.logs])
+    _validar_estado_venta(db, obj.id_emp, obj.cajapos, obj.id_estado)
     # 1. Crear el objeto principal
     db_caja = model_cajas.MCaja(
         id_emp=obj.id_emp,

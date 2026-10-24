@@ -15,6 +15,11 @@ class EstadoBase(BaseModel):
     nom_estado: str = Field(alias="nomEstado", max_length=80)
     activo: bool = Field(alias="activo")
     obervacion: str = Field(alias="observacion", max_length=250)
+    # No es columna de m_estados: se persiste como linea de suma en los tipos de
+    # disponibilidad del sistema (sp_stock_estado_disponible) y se lee con
+    # stock_estado_suma_en_tipo(..., 'VENTAS'). Ver docs/tecnica/specs/stock/
+    # disponibilidad-y-valoracion-por-estado.md.
+    disponible: bool = Field(alias="disponible", default=False)
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     logs: List[LogEntry]
 
@@ -29,6 +34,7 @@ class EstadoPaginacion(BaseModel):
     cod_estado: str = Field(alias="codEstado", max_length=20)
     nom_estado: str = Field(alias="nomEstado", max_length=80)
     activo: bool = Field(alias="activo")
+    disponible: bool = Field(alias="disponible", default=False)
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
     model_config = ConfigDict(

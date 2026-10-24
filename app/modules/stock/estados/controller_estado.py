@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status,Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from app.database import get_db
 from . import repository_estado ,schema_estado
 from app.core.auth import security
@@ -15,9 +15,13 @@ router = APIRouter(
     tags=["Stock - Estados"])
 
 @router.get("/listCombo", response_model=List[schema_estado.EstadoCombo])
-def listar_estados(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
-    """Obtiene la lista de todos los estados de la empresa activa."""
-    return repository_estado.get_estados(db, id_emp=contexto.id_emp)
+def listar_estados(
+    tipo: Optional[str] = Query(None, max_length=20),
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Obtiene la lista de estados activos de la empresa activa. Con `tipo`
+    (ej. VENTAS) solo los estados que suman en ese tipo de disponibilidad."""
+    return repository_estado.get_estados(db, id_emp=contexto.id_emp, tipo=tipo)
 
 @router.get("/pagination", response_model=schema_estado.PaginatedEstadoResponse)
 def list_estados_paginacion(
