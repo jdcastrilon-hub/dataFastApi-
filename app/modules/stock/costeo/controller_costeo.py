@@ -9,7 +9,7 @@ from app.core.auth import security
 
 router = APIRouter(
     prefix="/bodega/tipocosteo",
-    tags=["Bodega - Costeo"])
+    tags=["Stock - Costeo"])
 
 @router.get("/list", response_model=List[schema_costeo.CosteoBase])
 def listar_Costeo(db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):

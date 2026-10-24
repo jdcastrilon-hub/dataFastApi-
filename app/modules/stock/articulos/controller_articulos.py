@@ -15,7 +15,7 @@ MENU_CODIGO = "INV_ART"
 
 router = APIRouter(
     prefix="/bodega/articulos",
-    tags=["Core - Empresas"])
+    tags=["Stock - Articulos"])
 
 @router.get("/pagination", response_model=schema_articulos.PaginatedArticuloResponse)
 def list_bodegas_paginacion(

@@ -46,8 +46,12 @@ class CodigoBarraBase(BaseModel):
     id_articulo: Optional[int] = Field(None,alias="idArticulo") 
     cod_barra: str = Field(alias="codBarra", max_length=50)
     ref_barra: str = Field(alias="nomBarra", max_length=100)
-    estado: bool = Field(alias="estado"),
-    registro_nuevo : bool= Field(alias="registro_nuevo"),
+    # Mismos defaults que el modelo ORM (m_artxcodigobarra / m_artxcodigobarramodel) y
+    # que el frontend (form-articulo: `estado ?? true`, `registro_nuevo ?? true`): un
+    # codigo de barra nace activo y como registro nuevo. Si el cliente los omite se
+    # usan estos valores, nunca un default invalido.
+    estado: bool = Field(True, alias="estado")
+    registro_nuevo: bool = Field(True, alias="registro_nuevo")
 
     model_config = ConfigDict(
         from_attributes=True,  

@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request , status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.exception_handlers import add_exception_handlers
+from app.docs_modulos import add_docs_por_modulo, DESCRIPCION_API, SWAGGER_UI_PARAMETERS
 from app.modules.core.pais.controller import router as pais_router
 from app.modules.stock.bodegas.controller_bodega import router as bodegas
 from app.modules.core.sucursales.controller_sucursal import router as sucursales
@@ -64,7 +65,7 @@ from app.core.Services.ServiceInicializacion.controller_serviciosIni import rout
 from app.core.auth.controller_auth import router as inicioSesion
 from fastapi.middleware.cors import CORSMiddleware
  
-app = FastAPI(title="Mi ERP API")
+app = FastAPI(title="Mi ERP API", description=DESCRIPCION_API, swagger_ui_parameters=SWAGGER_UI_PARAMETERS)
 
 # Origen(es) de entrada permitidos: localhost, o cualquier IP de red privada
 # (192.168.x.x / 10.x.x.x / 172.16-31.x.x) en el puerto 4200 - permite acceder
@@ -74,6 +75,9 @@ ORIGIN_PATTERN = r"^http://(localhost|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d
 
 # exeptiones del sistema
 add_exception_handlers(app, allowed_origin_pattern=ORIGIN_PATTERN)
+
+# Swagger por modulo: /docs/stock, /docs/compras, ... (ver app/docs_modulos.py)
+add_docs_por_modulo(app)
 
 # Registrar los módulos (Como si fueran Controllers en Spring)
 #app.include_router(stock_router)

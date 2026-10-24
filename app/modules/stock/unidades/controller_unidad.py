@@ -12,7 +12,7 @@ MENU_CODIGO = "INV_UNI"
 
 router = APIRouter(
     prefix="/bodega/unidades",
-    tags=["Bodega - Unidades"])
+    tags=["Stock - Unidades"])
 
 @router.get("/list", response_model=List[schema_unidad.UnidadCombo])
 def listar_unidades(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):

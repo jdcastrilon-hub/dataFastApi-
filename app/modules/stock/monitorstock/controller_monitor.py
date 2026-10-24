@@ -11,7 +11,7 @@ from app.core.auth import security
 
 router = APIRouter(
     prefix="/bodega/monitor",
-    tags=["Bodega - Monitor"])
+    tags=["Stock - Monitor"])
 
 @router.get("/filtrovista1", response_model=schema_monitor.filtrosgeneralesxempresa)
 def filtrosvista1(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):

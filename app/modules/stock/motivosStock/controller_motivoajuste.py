@@ -12,7 +12,7 @@ MENU_CODIGO = "INV_MOT"
 
 router = APIRouter(
     prefix="/bodega/motivos",
-    tags=["Bodega - Motivos"])
+    tags=["Stock - Motivos"])
 
 @router.get("/listCombo", response_model=List[schema_ajuste.MotivoCombo])
 def listar_motivos(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
