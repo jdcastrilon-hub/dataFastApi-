@@ -2,6 +2,7 @@ import re
 
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import DataError, IntegrityError, InternalError
 
@@ -42,12 +43,21 @@ def add_exception_handlers(app, allowed_origin_pattern=None):
     # 1. Error de validación de Pydantic (Datos mal formados)
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        # exc.errors() puede traer en `ctx` el objeto ValueError que lanzo un
+        # validador de Pydantic (no serializable a JSON: daba 500). Se serializa con
+        # jsonable_encoder y, si el error viene de un validador propio, su mensaje
+        # (ya escrito para el usuario) se usa como mensaje principal.
+        errores = jsonable_encoder(exc.errors())
+        mensajes_validador = [
+            e["msg"].removeprefix("Value error, ") for e in errores if e.get("type") == "value_error"
+        ]
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content={
                 "status": "error1",
-                "message": "Los datos enviados son incorrectos o están incompletos.",
-                "data": exc.errors()
+                "message": mensajes_validador[0] if mensajes_validador
+                else "Los datos enviados son incorrectos o están incompletos.",
+                "data": errores
             },
         )
 
@@ -61,6 +71,7 @@ def add_exception_handlers(app, allowed_origin_pattern=None):
     SQLSTATE_UNIQUE_VIOLATION = "23505"
     SQLSTATE_FOREIGN_KEY_VIOLATION = "23503"
     SQLSTATE_NOT_NULL_VIOLATION = "23502"
+    SQLSTATE_CHECK_VIOLATION = "23514"
 
     # Mensajes puntuales por nombre de constraint, para cuando el genérico ("Ya
     # existe un registro con ese código...") no le dice al usuario CUÁL valor está
@@ -70,7 +81,28 @@ def add_exception_handlers(app, allowed_origin_pattern=None):
     MENSAJES_UNIQUE_VIOLATION = {
         "t_compras_unique": "Ya existe una compra registrada con ese número de remito para este proveedor.",
         "ux_listaprecio_general_por_emp": "Ya existe una lista de precios general activa para esta empresa. Solo puede haber una.",
+        "t_abrirturno_un_abierto_x_usuario_emp": "Ya tienes un turno abierto en esta empresa. Debes cerrarlo antes de abrir uno nuevo.",
         "ux_bodega_principal_por_sucursal": "Ya existe una bodega principal activa para esta sucursal. Desactive o quite el estado de principal a la actual antes de asignar otra.",
+        "ux_t_facturas_serie_nro": "Ya existe una factura con esa serie y ese número.",
+        "ux_t_notafactura_serie_nro": "Ya existe una nota con esa serie y ese número.",
+        "ux_t_facturas_codigo_unico": "Esta factura ya fue registrada (código único repetido). Recarga la pantalla.",
+        "ux_t_notafactura_codigo_unico": "Esta nota crédito ya fue registrada (código único repetido). Recarga la pantalla.",
+        "ux_m_resoluciones_id_externo": "Ese rango del proveedor ya está enlazado a otra resolución de la empresa.",
+    }
+
+    # Igual que arriba, pero para violaciones de FK al GUARDAR (INSERT/UPDATE): sin
+    # esto caerian en el mensaje de "no se puede eliminar", que aqui no aplica.
+    MENSAJES_FK_VIOLATION = {
+        "fk_m_unidades_dian": "El código DIAN seleccionado no es válido para una unidad de medida.",
+        "fk_m_mediopagos_dian": "El código DIAN seleccionado no es válido para un medio de pago.",
+        "fk_m_clientes_resp_dian": "La responsabilidad fiscal seleccionada no es válida.",
+        "fk_m_clientes_persona_emp": "La persona seleccionada no pertenece a la empresa activa.",
+        "fk_m_proveedores_persona_emp": "La persona seleccionada no pertenece a la empresa activa.",
+    }
+    MENSAJES_CHECK_VIOLATION = {
+        "ck_m_impuesto_excluido": "Un impuesto excluido debe tener porcentaje 0 y no puede ser exento.",
+        "ck_m_resoluciones_legales": "Los datos de la resolución van completos (número, fecha, vigencia y rango) o ninguno; las notas no llevan resolución.",
+        "ck_m_resoluciones_rangos": "El rango o la vigencia de la resolución no son válidos, o el siguiente número queda fuera del rango.",
     }
 
     @app.exception_handler(IntegrityError)
@@ -102,8 +134,18 @@ def add_exception_handlers(app, allowed_origin_pattern=None):
             error_detail = "UniqueViolation"
 
         elif pgcode == SQLSTATE_FOREIGN_KEY_VIOLATION:
-            friendly_msg = "No se puede eliminar este registro porque tiene información relacionada con otro modulo."
+            friendly_msg = MENSAJES_FK_VIOLATION.get(
+                constraint,
+                "No se puede eliminar este registro porque tiene información relacionada con otro modulo."
+            )
             error_detail = "ForeignKeyViolation"
+
+        elif pgcode == SQLSTATE_CHECK_VIOLATION:
+            friendly_msg = MENSAJES_CHECK_VIOLATION.get(
+                constraint,
+                "Los datos no cumplen una regla de validación. Verifica los valores e intenta nuevamente."
+            )
+            error_detail = "CheckViolation"
 
         elif pgcode == SQLSTATE_NOT_NULL_VIOLATION:
             friendly_msg = f"El campo '{columna}' es obligatorio." if columna else "Error: Un campo obligatorio está vacío."

@@ -79,10 +79,11 @@ def get_monitorinventario_data(db: Session, id_emp: int, bodega : str, negocio :
     }
 
 
-def get_kardex_articulo(db: Session, id_articulo: int, id_codbarra: int, fecha_inicial: date | None, fecha_final: date | None):
+def get_kardex_articulo(db: Session, id_emp: int, id_articulo: int, id_codbarra: int, id_bodega: int, fecha_inicial: date | None, fecha_final: date | None):
+    # id_codbarra = 0: todos los codigos de barra; id_bodega = 0: todas las bodegas
     result = db.execute(
-        text("SELECT * FROM monitorstock_kardex(:id_articulo, :id_codbarra, :fecha_inicial, :fecha_final)"),
-        {"id_articulo": id_articulo, "id_codbarra": id_codbarra, "fecha_inicial": fecha_inicial, "fecha_final": fecha_final}
+        text("SELECT * FROM monitorstock_kardex(:id_emp, :id_articulo, :id_codbarra, :id_bodega, :fecha_inicial, :fecha_final)"),
+        {"id_emp": id_emp, "id_articulo": id_articulo, "id_codbarra": id_codbarra, "id_bodega": id_bodega, "fecha_inicial": fecha_inicial, "fecha_final": fecha_final}
     ).all()
     return [row._mapping for row in result]
 
@@ -151,6 +152,9 @@ def get_valoracion_data(db: Session, id_emp: int, bodega: str, negocio: str, cat
         "number": page,
         "size": size,
         "valorTotalInventario": valor_total_inventario,
+        "valorVentaTotal": stats.valorventa,
+        "utilidadTotal": stats.utilidadtotal,
+        "filasSinPrecio": stats.sinprecio,
         "detalles": items
     }
 
@@ -168,16 +172,22 @@ def generar_excel_valoracion(filas) -> BytesIO:
     ws = wb.active
     ws.title = "Valoracion"
 
-    encabezados = ["Negocio", "Bodega", "Categoria", "Sub Categoria", "Articulo", "Descripcion", "Unidad", "Cantidad", "Costo Unitario", "Valor Total"]
+    encabezados = ["Negocio", "Bodega", "Categoria", "Sub Categoria", "Articulo", "Descripcion", "Unidad", "Cantidad", "Costo Unitario",
+                   "Precio sin IVA", "Precio con IVA", "Utilidad Unitaria", "% Utilidad"]
     ws.append(encabezados)
     for celda in ws[1]:
         celda.font = Font(bold=True)
+
+    def _num(valor) -> float | None:
+        # Sin precio (o costo 0) la celda queda vacia: un 0 se leeria como "precio cero".
+        return None if valor is None else float(valor)
 
     for fila in filas:
         ws.append([
             fila.negocio, fila.bodega, fila.categoria, fila.subcategoria,
             fila.cod_articulo, fila.nom_articulo,
-            fila.unidad, fila.cantidad, float(fila.costo_unitario), float(fila.valor_total)
+            fila.unidad, fila.cantidad, float(fila.costo_unitario),
+            _num(fila.precio_sin_iva), _num(fila.precio_con_iva), _num(fila.utilidad_unitaria), _num(fila.porc_utilidad)
         ])
 
     for columna in ws.columns:

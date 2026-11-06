@@ -1,0 +1,155 @@
+from datetime import datetime, timedelta
+from typing import Any, Dict, Optional
+
+from fastapi import HTTPException
+from sqlalchemy import text
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.cifrado import cifrar_json, descifrar_json
+from . import capacidades, model_facturacionelectronica as models, schema_facturacionelectronica as schemas
+
+MAX_LOGS_AUDITORIA = 10
+
+
+def _limitar_logs(logs: list) -> list:
+    return logs[-MAX_LOGS_AUDITORIA:] if logs else logs
+
+
+def get_proveedores(db: Session):
+    return db.query(models.ProveedorFE).filter(models.ProveedorFE.activo.is_(True)).order_by(models.ProveedorFE.nombre).all()
+
+
+def get_conf(db: Session, id_emp: int) -> Optional[models.FacturacionElectronicaConf]:
+    return db.query(models.FacturacionElectronicaConf)\
+        .options(joinedload(models.FacturacionElectronicaConf.proveedor))\
+        .filter(models.FacturacionElectronicaConf.id_emp == id_emp)\
+        .first()
+
+
+def proveedor_asigna_numero(db: Session, id_emp: int, clase: str) -> bool:
+    """True si el documento de esta `clase` debe quedar con el numero fiscal pendiente porque lo asigna el
+    proveedor al validar (ver capacidades.py): la empresa tiene la facturacion electronica activa con un
+    proveedor que asigna numero Y esa clase se emite electronicamente. Hoy solo las facturas; las notas
+    credito/debito siguen numerandose en Nekoor hasta que existan electronicas. En ese caso el documento
+    se guarda con serie y numero pendientes y NO se toma el consecutivo de la resolucion."""
+    if clase not in capacidades.CLASES_ELECTRONICAS:
+        return False
+    conf = get_conf(db, id_emp)
+    return bool(conf and conf.activo and conf.proveedor.codigo in capacidades.PROVEEDORES_QUE_ASIGNAN_NUMERO)
+
+
+def referencia_de(id_emp: int, id_trans: int, codigo_unico: Optional[int]) -> str:
+    """`reference_code` del documento: `{id_emp}-{codigo_unico}`, la llave de idempotencia ante el
+    proveedor (el mismo codigo que evita guardar la venta dos veces). Una venta historica, sin codigo
+    unico, usa `{id_emp}-H{id_trans}`."""
+    return f"{id_emp}-{codigo_unico}" if codigo_unico is not None else f"{id_emp}-H{id_trans}"
+
+
+# El primer intento lo hace quien guarda la venta (POS o tarea en segundo plano): la fila nace con el
+# proximo intento unos segundos adelante para que el worker no se le adelante.
+RETRASO_PRIMER_INTENTO_SEG = 15
+
+
+def encolar_factura(db: Session, id_emp: int, id_trans: int, codigo_unico: Optional[int]) -> Optional[models.FacturaElectronica]:
+    """Inserta la fila PENDIENTE de la factura en la cola de envio. Debe llamarse DENTRO de la
+    transaccion de la venta, despues de que sus procedimientos terminaron bien y justo antes del
+    commit: si la venta hace rollback, no queda fila. No hace nada (devuelve None) si la empresa no
+    tiene la facturacion electronica activa con un proveedor que asigna el numero fiscal (si el numero
+    ya lo puso Nekoor, el proveedor lo renumeraria). No envia nada ni hace commit."""
+    if not proveedor_asigna_numero(db, id_emp, "Factura"):
+        return None
+    conf = get_conf(db, id_emp)
+    fila = models.FacturaElectronica(
+        id_emp=id_emp, id_trans=id_trans, id_proveedor=conf.id_proveedor,
+        reference_code=referencia_de(id_emp, id_trans, codigo_unico), estado="PENDIENTE",
+        proximo_intento=datetime.utcnow() + timedelta(seconds=RETRASO_PRIMER_INTENTO_SEG))
+    db.add(fila)
+    db.flush()
+    return fila
+
+
+def get_credenciales(db: Session, id_emp: int) -> Optional[Dict[str, Any]]:
+    """Credenciales descifradas de la empresa, SOLO para uso interno del adaptador del
+    proveedor (nunca se devuelven por la API). None si no hay."""
+    conf = get_conf(db, id_emp)
+    if conf is None or not conf.credenciales:
+        return None
+    return descifrar_json(conf.credenciales)
+
+
+def respuesta_conf(db: Session, id_emp: int) -> schemas.ConfFERespuesta:
+    """Arma lo que ve el frontend. Sin configuracion guardada devuelve los valores
+    por defecto (inactiva, sandbox, primer proveedor) en vez de un 404."""
+    conf = get_conf(db, id_emp)
+    if conf is None:
+        proveedores = get_proveedores(db)
+        primero = proveedores[0] if proveedores else None
+        return schemas.ConfFERespuesta(
+            idEmp=id_emp,
+            idProveedor=primero.id if primero else None,
+            proveedor=schemas.ProveedorFECombo.model_validate(primero) if primero else None)
+
+    respuesta = schemas.ConfFERespuesta.model_validate(conf)
+    respuesta.credenciales_configuradas = conf.credenciales_configuradas
+    if conf.credenciales_configuradas:
+        try:
+            respuesta.usuario_credencial = descifrar_json(conf.credenciales).get("usuario")
+        except RuntimeError:
+            # La llave cambio: se informa que hay que volver a digitarlas, sin romper la pantalla.
+            respuesta.credenciales_configuradas = False
+    return respuesta
+
+
+def upsert_conf(db: Session, id_emp: int, obj: schemas.ConfFEGuardar) -> models.FacturacionElectronicaConf:
+    proveedor = db.query(models.ProveedorFE).filter(
+        models.ProveedorFE.id == obj.id_proveedor, models.ProveedorFE.activo.is_(True)).first()
+    if proveedor is None:
+        raise HTTPException(status_code=400, detail="El proveedor de facturación electrónica seleccionado no es válido.")
+
+    existente = get_conf(db, id_emp)
+    cambia_proveedor = existente is not None and existente.id_proveedor != obj.id_proveedor
+
+    # Las facturas sin resolver (por enviar, enviandose o con datos por corregir) pertenecen al proveedor
+    # que se les asigno y a sus credenciales, que se borran al cambiarlo: primero hay que resolverlas.
+    if cambia_proveedor:
+        sin_resolver = db.query(models.FacturaElectronica).filter(
+            models.FacturaElectronica.id_emp == id_emp,
+            models.FacturaElectronica.estado.in_(("PENDIENTE", "ENVIANDO", "ERROR_DATOS"))).count()
+        if sin_resolver:
+            raise HTTPException(
+                status_code=400,
+                detail=f"No se puede cambiar de proveedor: hay {sin_resolver} factura(s) electrónica(s) sin resolver "
+                       f"con el proveedor actual. Envíalas o corrígelas primero.")
+
+    # Las credenciales (y los rangos enlazados) pertenecen a un proveedor: al cambiarlo hay que
+    # volver a digitarlas. Se valida antes de tocar nada.
+    quedan_credenciales = obj.credenciales is not None or (
+        existente is not None and existente.credenciales_configuradas and not cambia_proveedor)
+    if obj.activo and not quedan_credenciales:
+        raise HTTPException(
+            status_code=400,
+            detail="Para activar la facturación electrónica digita las credenciales del proveedor.")
+
+    if existente is None:
+        existente = models.FacturacionElectronicaConf(id_emp=id_emp)
+        db.add(existente)
+
+    if cambia_proveedor:
+        existente.credenciales = None
+        db.execute(
+            text("UPDATE m_resoluciones SET id_externo = NULL WHERE id_emp = :id_emp"), {"id_emp": id_emp})
+
+    if obj.credenciales is not None:
+        existente.credenciales = cifrar_json(obj.credenciales.model_dump())
+
+    existente.id_proveedor = obj.id_proveedor
+    existente.activo = obj.activo
+    existente.ambiente = obj.ambiente
+    existente.enviar_email = obj.enviar_email
+    existente.timeout_pos_seg = obj.timeout_pos_seg
+    existente.logs = _limitar_logs([log.model_dump() for log in obj.logs])
+    existente.fecha_mod = obj.fecha_mod or datetime.utcnow()
+
+    db.commit()
+    db.refresh(existente)
+    return existente

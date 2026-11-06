@@ -20,9 +20,17 @@ class Factura(Base):
     # Documentación
     fec_doc = Column(Date, nullable=False)
     documento = Column(String(16), nullable=False)
-    nro_docum = Column(Integer, nullable=False)
-    serie_docum = Column(String(8), nullable=False)
-    
+    # Numero fiscal (serie + numero): NULL = pendiente. Cuando el proveedor de facturacion electronica
+    # lo asigna, llega al validar; los ledgers (p_stock, p_costos) guardan el codigo_unico, no esto.
+    nro_docum = Column(Integer, nullable=True)
+    serie_docum = Column(String(8), nullable=True)
+    # Resolucion que autorizo (y numero) este documento. Nullable en BD solo por los
+    # documentos historicos; todo documento nuevo la lleva (ver repository_resolucion.tomar_numero).
+    id_resolucion = Column(Integer, ForeignKey("public.m_resoluciones.id"), nullable=True)
+    # Codigo emitido por el servidor al abrir la pantalla; evita crear la misma venta dos veces
+    # (doble clic, reenvio). Nullable solo por las ventas historicas. Ver repository_numerador.
+    codigo_unico = Column(BigInteger, nullable=True)
+
     # Referencias y Remitos
     documento_ref = Column(String(16), nullable=False)
     nro_ref = Column(Integer, nullable=False)

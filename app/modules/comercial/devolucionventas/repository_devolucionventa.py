@@ -1,30 +1,13 @@
+from fastapi import HTTPException
 from sqlalchemy import String, cast, desc, or_, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.numeradores import repository_numerador
 from app.exceptions import TransaccionValidationError
 from app.modules.comercial.clientes import model_cliente
-from app.modules.comercial.documentos import model_docum
-from app.core.numeradores import repository_numerador
+from app.modules.comercial.documentos import repository_docum
 from . import model_devolucionventa as models, schema_devolucionventa as schema_devolucion
-
-
-def _siguiente_nro_docum(db: Session, id_emp: int, id_sucursal: int, documento: str, nro_docum_manual):
-    """Asigna el nroDocum desde el numerador real del documento elegido (md_numeradores,
-    llave = m_documventas.secuencia = "documento-codSucursal", igual que venta-directa/POS
-    - ver repository_docum.py::_calcular_secuencia). Si esa empresa tiene
-    "requiere_consecutivo" en False, respeta lo enviado desde el formulario."""
-    secuencia = db.query(model_docum.DocumentoVenta.secuencia).filter(
-        model_docum.DocumentoVenta.id_emp == id_emp,
-        model_docum.DocumentoVenta.id_sucursal_emp == id_sucursal,
-        model_docum.DocumentoVenta.documento == documento
-    ).scalar()
-    if not secuencia:
-        raise TransaccionValidationError(
-            f"No existe el documento '{documento}' configurado para esta sucursal.")
-
-    siguiente = repository_numerador.siguiente_numerador(db, id_emp, secuencia)
-    return siguiente if siguiente is not None else nro_docum_manual
 
 
 # Paginacion
@@ -81,6 +64,7 @@ def get_facturas_origen_by_cliente(db: Session, id_emp: int, id_cliente: int, te
             SELECT id_trans, nro_docum, serie_docum, fec_doc, imp_total
             FROM t_facturas
             WHERE id_emp = :id_emp AND id_cliente = :id_cliente
+              AND nro_docum IS NOT NULL
             {condicion_texto}
             ORDER BY fec_doc DESC
             LIMIT 20
@@ -179,12 +163,37 @@ def _anotar_cod_lote_y_cantidad_vendida(db: Session, nota):
         det.cantidad_vendida = original["cantidad"] if original else 0
 
 
+def _misma_nota(existente, obj: schema_devolucion.NotaFacturaCreate) -> None:
+    """El codigo ya pertenece a una nota: solo es un reenvio si es la MISMA nota; si el
+    contenido cambio se avisa en vez de devolver en silencio la anterior."""
+    if (existente.id_cliente != obj.id_cliente or existente.id_trans_ref != obj.id_trans_ref
+            or existente.imp_total != obj.imp_total):
+        raise HTTPException(
+            status_code=409,
+            detail=f"El código único ya fue usado por la nota {existente.serie_docum or ''}{existente.nro_docum or '(número pendiente)'} "
+                   f"con otro contenido. Recarga la pantalla para registrar una nota nueva.")
+
+
 # Crear nota credito. No maneja Borrador/Finalizado: impacta stock (y, segun el
-# motivo, caja o saldo a favor) de una vez al guardar.
+# motivo, caja o saldo a favor) de una vez al guardar. Devuelve (nota, repetida):
+# repetida=True si el codigo unico ya tenia una nota (doble clic, reenvio) y no se crea otra.
 def create_nota(db: Session, obj: schema_devolucion.NotaFacturaCreate):
     try:
+        # Idempotencia (ver repository_numerador.validar_y_bloquear_codigo_unico)
+        repository_numerador.validar_y_bloquear_codigo_unico(db, obj.id_emp, obj.codigo_unico)
+        existente = db.query(models.NotaFactura).filter(
+            models.NotaFactura.id_emp == obj.id_emp,
+            models.NotaFactura.codigo_unico == obj.codigo_unico).first()
+        if existente is not None:
+            _misma_nota(existente, obj)
+            db.rollback()  # no hay nada que guardar: libera el candado de inmediato
+            return existente, True
+
         logs_dict = [log.model_dump() for log in obj.logs]
-        nro_docum = _siguiente_nro_docum(db, obj.id_emp, obj.id_sucursal, obj.documento, obj.nro_docum)
+        # El numero sale de la resolucion del documento dentro de esta transaccion
+        # (sin commit intermedio): si algo falla mas abajo, el rollback lo devuelve.
+        docum, serie_docum, nro_docum, id_resolucion = repository_docum.tomar_numero_documento(
+            db, obj.id_emp, obj.id_sucursal, obj.documento, "NotaCredito")
 
         bd_nota = models.NotaFactura(
             id_emp=obj.id_emp,
@@ -196,9 +205,11 @@ def create_nota(db: Session, obj: schema_devolucion.NotaFacturaCreate):
             id_turno=obj.id_turno,
             id_caja=obj.id_caja,
             fec_doc=obj.fec_doc,
-            documento=obj.documento,
+            documento=docum.documento,
             nro_docum=nro_docum,
-            serie_docum=obj.serie_docum,
+            serie_docum=serie_docum,
+            id_resolucion=id_resolucion,
+            codigo_unico=obj.codigo_unico,
             id_motivo=obj.id_motivo,
             observacion=obj.observacion,
             imp_neto=obj.imp_neto,
@@ -229,8 +240,12 @@ def create_nota(db: Session, obj: schema_devolucion.NotaFacturaCreate):
 
         db.commit()
         db.refresh(bd_nota)
-        return bd_nota
+        return bd_nota, False
 
+    except HTTPException:
+        # Resolucion vencida/agotada/inactiva o documento invalido: se devuelve el contador.
+        db.rollback()
+        raise
     except (IntegrityError, DataError):
         db.rollback()
         raise

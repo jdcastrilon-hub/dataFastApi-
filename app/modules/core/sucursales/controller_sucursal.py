@@ -5,6 +5,7 @@ from app.database import get_db
 from . import repository_sucursal, schema_sucursal
 from app.modules.core.usuarios import model_usuario
 from app.core.auth import security
+from app.modules.core.roles.repository_rol import usuario_es_superadmin
 
 
 router = APIRouter(
@@ -80,5 +81,11 @@ def list_sucursales_With_Bodegas(id_empresa: int ,db: Session = Depends(get_db),
     return repository_sucursal.get_sucursales_by_bodegas(db, id_empresa=id_empresa)
 
 @router.get("/comboBycajas", response_model=List[schema_sucursal.SucursalListComboByCajas])
-def list_sucursales_With_Bodegas(id_empresa: int, usuario: str = None, db: Session = Depends(get_db),usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    return repository_sucursal.get_sucursales_by_cajas(db, id_empresa=id_empresa, usuario=usuario)
+def list_sucursales_With_Cajas(id_empresa: int = None, usuario: str = None, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Sucursales con sus cajas POS, para elegir en Abrir Turno. La empresa sale del
+    token (id_empresa se acepta solo por compatibilidad). Un usuario normal ve unicamente
+    las cajas que tiene asignadas (m_cajasxuser); el superadmin ve todas las de la empresa
+    y puede abrir turno en cualquiera, sin estar asociado."""
+    if usuario_es_superadmin(db, contexto.usuario.id_usuario, contexto.id_emp):
+        usuario = None
+    return repository_sucursal.get_sucursales_by_cajas(db, id_empresa=contexto.id_emp, usuario=usuario)

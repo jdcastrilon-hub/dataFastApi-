@@ -11,15 +11,11 @@ from app.modules.comercial.clientes import model_cliente
 from app.modules.comercial.mediopago import model_medio
 
 
-def _siguiente_nro_turno(db: Session, id_caja: int) -> int:
-    """El numero de turno usa el numerador por empresa (md_numeradores, codigo
-    'TURNO') igual que compradirecta/ajustestock/trasladobodega. La empresa se
-    resuelve via la caja, ya que TAbrirTurno no la trae directo en su tabla."""
-    id_emp = db.query(model_cajas.MCaja.id_emp).filter(model_cajas.MCaja.id == id_caja).scalar()
-    if id_emp is None:
-        raise HTTPException(status_code=404, detail="Caja no encontrada")
-    siguiente = repository_numerador.siguiente_numerador(db, id_emp, "TURNO")
-    return siguiente
+def _siguiente_id_turno(db: Session) -> int:
+    """El id del turno sale de UNA secuencia para toda la tabla (t_abrirturno_id_seq):
+    t_abrirturno.id es la PK global, asi que un numerador por empresa chocaba entre
+    empresas (la empresa 8 empezaba en 1 y repetia ids de la empresa 1)."""
+    return db.execute(text("SELECT nextval('public.t_abrirturno_id_seq')")).scalar()
 
 
 #Paginacion
@@ -64,20 +60,29 @@ def get_turnos_paginated(db: Session, page: int, size: int, idempresa: int, usua
         "size": size
     }
 
-# Obtener un turno por ID
-def get_turno_by_id(db: Session, id: int):
-    return db.query(model_turno.TAbrirTurno).filter(model_turno.TAbrirTurno.id == id).options(
-        joinedload(model_turno.TAbrirTurno.caja)
-    ).first()
+# Obtener un turno por ID (solo si es de la empresa indicada)
+def get_turno_by_id(db: Session, id: int, id_emp: int):
+    return db.query(model_turno.TAbrirTurno).filter(
+        model_turno.TAbrirTurno.id == id,
+        model_turno.TAbrirTurno.id_emp == id_emp
+    ).options(joinedload(model_turno.TAbrirTurno.caja)).first()
 
 # Actualizar turno. No incluye "cerrar turno" (cambio de status abierto/cerrado):
 # eso queda fuera de alcance por ahora (ver project_data_comercial_module), esto
 # solo permite corregir los datos de un turno ya abierto.
-def update_turno(db: Session, id: int, obj: squema_turno.TurnoCreate):
+def update_turno(db: Session, id: int, obj: squema_turno.TurnoCreate, id_emp: int):
     try:
-        db_turno = db.query(model_turno.TAbrirTurno).filter(model_turno.TAbrirTurno.id == id).first()
+        db_turno = db.query(model_turno.TAbrirTurno).filter(
+            model_turno.TAbrirTurno.id == id,
+            model_turno.TAbrirTurno.id_emp == id_emp
+        ).first()
         if not db_turno:
             raise HTTPException(status_code=404, detail="Turno no encontrado")
+
+        # La caja a la que se cambia el turno tambien debe ser de la empresa activa.
+        if not db.query(model_cajas.MCaja.id).filter(
+                model_cajas.MCaja.id == obj.id_caja, model_cajas.MCaja.id_emp == id_emp).first():
+            raise HTTPException(status_code=404, detail="Caja no encontrada")
 
         db_turno.id_caja = obj.id_caja
         db_turno.fec_doc = obj.fec_doc
@@ -97,10 +102,30 @@ def update_turno(db: Session, id: int, obj: squema_turno.TurnoCreate):
         db.rollback()
         raise
 
-def create_turno(db: Session, obj: squema_turno.TurnoCreate):
+def create_turno(db: Session, obj: squema_turno.TurnoCreate, id_emp: int, id_usuario: int, es_superadmin: bool):
 
+    # La caja debe ser de la empresa activa (el id_caja viene del cliente).
+    caja = db.query(model_cajas.MCaja).filter(
+        model_cajas.MCaja.id == obj.id_caja, model_cajas.MCaja.id_emp == id_emp).first()
+    if not caja:
+        raise HTTPException(status_code=404, detail="Caja no encontrada")
+    if not caja.cajapos:
+        raise HTTPException(status_code=400, detail="Solo se puede abrir turno en una caja POS")
+
+    # Solo puede abrir turno quien tenga la caja asignada (m_cajasxuser); el
+    # superadmin es el unico rol que puede abrirlo en cualquier caja POS sin estar asociado.
+    if not es_superadmin:
+        asignada = db.query(model_cajas.MCajasXUser.id).filter(
+            model_cajas.MCajasXUser.id_caja == obj.id_caja,
+            model_cajas.MCajasXUser.id_usuario == id_usuario).first()
+        if not asignada:
+            raise HTTPException(status_code=403, detail="No tienes asignada esta caja para abrir turno")
+
+    # Un turno abierto por usuario Y por empresa: cada empresa es un proceso
+    # independiente (ver indice t_abrirturno_un_abierto_x_usuario_emp).
     turno_abierto = db.query(model_turno.TAbrirTurno).filter(
         model_turno.TAbrirTurno.usuario == obj.usuario,
+        model_turno.TAbrirTurno.id_emp == id_emp,
         model_turno.TAbrirTurno.status == True
     ).first()
     if turno_abierto:
@@ -122,12 +147,13 @@ def create_turno(db: Session, obj: squema_turno.TurnoCreate):
             detail=f"No se puede abrir un turno con fecha anterior a hoy ({hoy.strftime('%d/%m/%Y')})."
         )
 
-    nro_docum = _siguiente_nro_turno(db, obj.id_caja)
+    id_turno = _siguiente_id_turno(db)
     # Convertimos la lista de objetos LogEntry a una lista de diccionarios
     logs_dict = [log.model_dump() for log in obj.logs]
     # 1. Crear el objeto principal
     db_turno = model_turno.TAbrirTurno(
-        id=nro_docum,
+        id=id_turno,
+        id_emp=id_emp,
         id_caja=obj.id_caja,
         fec_doc=obj.fec_doc,
         # Se fija aca, server-side, en el momento real de creacion - no se toma del
@@ -147,10 +173,12 @@ def create_turno(db: Session, obj: squema_turno.TurnoCreate):
     db.refresh(db_turno)
     return db_turno
 
-def validar_turnoxusuario(db: Session, usuario: str):
-    # 1. Buscamos directamente el registro del turno para el usuario y fecha
+def validar_turnoxusuario(db: Session, usuario: str, id_emp: int):
+    # 1. Buscamos directamente el registro del turno abierto del usuario EN LA
+    # EMPRESA ACTIVA (un turno abierto en otra empresa no cuenta ni se mezcla).
     turno = db.query(model_turno.TAbrirTurno).filter(
             model_turno.TAbrirTurno.status == True,
+            model_turno.TAbrirTurno.id_emp == id_emp,
             model_turno.TAbrirTurno.usuario == usuario).options(
                 joinedload(model_turno.TAbrirTurno.caja)).first()
     
@@ -214,20 +242,22 @@ def validar_turnoxusuario(db: Session, usuario: str):
             "mediopago":mediopago
         }
 
-def validar_ultimaCaja(db: Session, usuario: str):
-    # Definimos el query nativo llamando a la función
-    query = text("""
-            SELECT 
-                s.idturno as idturno,
-                s.fecha,
-                s.estado 
-            FROM comercial_turnos_UltimaCaja(:param_usuario) AS s
-    """)
-        
-    # Ejecutamos con los parámetros
-    result = db.execute(query, {
-            "param_usuario": usuario
-    })
-        
-    # Convertimos los resultados a diccionarios para que Pydantic los valide
-    return result.mappings().first()
+def validar_ultimaCaja(db: Session, usuario: str, id_emp: int):
+    """Ultimo turno del usuario EN LA EMPRESA ACTIVA: el abierto si lo hay
+    ('Abierta'), si no el ultimo cerrado ('Cerrada'), y si nunca ha abierto uno
+    ('SinCaja', fecha de hoy). Reemplaza a la funcion SQL comercial_turnos_UltimaCaja,
+    que solo filtraba por usuario."""
+    base = db.query(model_turno.TAbrirTurno).filter(
+        model_turno.TAbrirTurno.usuario == usuario,
+        model_turno.TAbrirTurno.id_emp == id_emp)
+
+    turno = base.filter(model_turno.TAbrirTurno.status == True).first()
+    estado = "Abierta"
+    if turno is None:
+        turno = base.order_by(model_turno.TAbrirTurno.id.desc()).first()
+        estado = "Cerrada"
+
+    hoy = db.execute(text("SELECT current_date")).scalar()
+    if turno is None:
+        return {"idturno": 0, "fecha": hoy, "estado": "SinCaja"}
+    return {"idturno": turno.id, "fecha": turno.fec_doc or hoy, "estado": estado}

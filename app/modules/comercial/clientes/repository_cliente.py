@@ -12,6 +12,19 @@ def _limitar_logs(logs):
     return logs[-MAX_LOGS_AUDITORIA:]
 
 
+# Deja las responsabilidades fiscales del cliente exactamente como `codigos`: borra las
+# que sobran y agrega las que faltan (sin reemplazar la coleccion completa, para no
+# chocar con la PK (id_cliente, cod_dian) de las que se conservan).
+def _sincronizar_responsabilidades(cliente: model_cliente.Cliente, codigos: list[str]) -> None:
+    deseados = set(codigos)
+    actuales = {fila.cod_dian: fila for fila in cliente.responsabilidades_rel}
+    for codigo, fila in actuales.items():
+        if codigo not in deseados:
+            cliente.responsabilidades_rel.remove(fila)
+    for codigo in deseados - actuales.keys():
+        cliente.responsabilidades_rel.append(model_cliente.ClienteResponsabilidad(cod_dian=codigo))
+
+
 def find_clientes_by_query(db: Session, id_emp: int, query: str):
     search_filter = f"%{query}%"
 
@@ -92,6 +105,7 @@ def create_cliente(db: Session, obj: schema_cliente.ClienteCreate):
                 telefono=obj.persona.telefono,
                 mail=obj.persona.mail,
                 id_ciudad=obj.persona.id_ciudad,
+                tipo_persona=obj.persona.tipo_persona,
                 logs=logs_dict,
                 fecha_mod=obj.fecha_mod
             )
@@ -105,13 +119,12 @@ def create_cliente(db: Session, obj: schema_cliente.ClienteCreate):
             id_persona=persona_id_final,
             cod_tit=obj.cod_tit,
             nom_cliente=obj.nom_cliente,
-            direccion=obj.direccion,
-            mail=obj.mail,
             activo=obj.activo,
-            observacion=obj.observacion,
+            observacion=obj.observacion or "",  # la columna es NOT NULL; el frontend puede mandar null
             logs=logs_dict,
             fecha_mod=obj.fecha_mod
         )
+        _sincronizar_responsabilidades(bd_cliente, obj.responsabilidades)
         db.add(bd_cliente)
 
         db.flush()
@@ -137,10 +150,8 @@ def update_cliente(db: Session, cliente_id: int, obj: schema_cliente.ClienteCrea
         db_query.update({
             "cod_tit": obj.cod_tit,
             "nom_cliente": obj.nom_cliente,
-            "direccion": obj.direccion,
-            "mail": obj.mail,
             "activo": obj.activo,
-            "observacion": obj.observacion,
+            "observacion": obj.observacion or "",  # la columna es NOT NULL; el frontend puede mandar null
             "logs": logs_dict,
             "fecha_mod": obj.fecha_mod
         }, synchronize_session=False)
@@ -160,8 +171,11 @@ def update_cliente(db: Session, cliente_id: int, obj: schema_cliente.ClienteCrea
                     "telefono": obj.persona.telefono,
                     "mail": obj.persona.mail,
                     "id_ciudad": obj.persona.id_ciudad,
+                    "tipo_persona": obj.persona.tipo_persona,
                     "fecha_mod": obj.fecha_mod
                 }, synchronize_session=False)
+
+        _sincronizar_responsabilidades(db_cliente, obj.responsabilidades)
 
         db.commit()
         db.refresh(db_cliente)

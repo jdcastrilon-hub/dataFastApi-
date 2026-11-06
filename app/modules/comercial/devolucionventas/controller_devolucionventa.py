@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from . import repository_devolucionventa as repository_devolucion, schema_devolucionventa as schema_devolucion
 from app.core.auth import security
+from app.core.numeradores import repository_numerador
 from app.core.auth.permisos import verificar_permiso
 
 # Codigo del formulario en md_menu (matriz de permisos)
@@ -57,6 +58,13 @@ def obtener_nota(transaccion: int, db: Session = Depends(get_db), contexto: secu
     return bd_nota
 
 
+@router.get("/nuevo-codigo", response_model=schema_devolucion.CodigoUnico)
+def nuevo_codigo(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Emite el codigo unico de la nota que el usuario esta por armar (el mismo contador global
+    de la empresa que usan las ventas). Ver repository_numerador.siguiente_codigo_unico."""
+    return schema_devolucion.CodigoUnico(codigoUnico=repository_numerador.siguiente_codigo_unico(db, contexto.id_emp))
+
+
 @router.post("/save")
 def crear_nota(nota: schema_devolucion.NotaFacturaCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Crea una nueva nota credito: impacta p_stock de inmediato (no hay Borrador/
@@ -64,10 +72,11 @@ def crear_nota(nota: schema_devolucion.NotaFacturaCreate, db: Session = Depends(
     SP o de integridad los resuelve el manejador global correspondiente."""
     nota.id_emp = contexto.id_emp  # ignora el id_emp que mande el cliente en el body
     verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "CREAR")
-    repository_devolucion.create_nota(db=db, obj=nota)
+    bd_nota, repetida = repository_devolucion.create_nota(db=db, obj=nota)
     return {
         "status": "success",
-        "message": "Nota crédito creada exitosamente",
+        "message": "La nota crédito ya estaba registrada" if repetida else "Nota crédito creada exitosamente",
+        "repetida": repetida,
         "data": None
     }
 

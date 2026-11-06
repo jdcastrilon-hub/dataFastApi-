@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status,Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status,Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from typing import List
 from app.database import get_db
 from . import repositoty_ventas, schema_ventas
+from app.core.Facturaelectronica import emision
 from app.core.numeradores import repository_numerador
-from app.modules.comercial.documentos import repository_docum
+from app.modules.comercial.confcomercial import repository_confcomercial
 from app.modules.core.usuarios import model_usuario
 from app.core.auth import security
 
@@ -40,22 +41,39 @@ def list_ventas_paginacion(
     usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
     return repositoty_ventas.get_ventas_paginated(db, page, size, idempresa, texto, vista)
 
+@router.get("/nuevo-codigo", response_model=schema_ventas.CodigoUnico)
+def nuevo_codigo(
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Emite el codigo unico de la venta que el usuario esta por armar (contador global de la
+    empresa). La pantalla lo pide al abrirse y despues de cada venta guardada, y lo envia al
+    guardar: si el mismo codigo llega dos veces (doble clic, reenvio) se devuelve la venta ya
+    creada en vez de duplicarla. No es el numero de factura y puede tener huecos."""
+    return schema_ventas.CodigoUnico(codigoUnico=repository_numerador.siguiente_codigo_unico(db, contexto.id_emp))
+
+
 @router.post("/save")
-def create_venta_directa(bd_factura: schema_ventas.ventaCreate, db: Session = Depends(get_db)):
+def create_venta_directa(bd_factura: schema_ventas.ventaCreate, tareas: BackgroundTasks, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Crea una nueva venta directa y retorna el objeto con su ID generado.
-    Usa el numerador por empresa (md_numeradores), igual que compradirecta/ajustestock/
-    trasladobodega/savepos. El codigo del numerador es bd_factura.secuencia (el mismo valor que antes
-    identificaba la secuencia nativa de Postgres del documento en m_documventas),
-    no un codigo fijo - asi cada documento (Contado/Credito/etc) mantiene su propio
-    consecutivo independiente en vez de compartir uno solo por empresa."""
-    result = repository_numerador.siguiente_numerador(db, bd_factura.id_emp, bd_factura.secuencia)
-    if result is None:
-        # La empresa no requiere consecutivo: respeta lo que envio el formulario
-        result = bd_factura.nro_docum
-    repositoty_ventas.create_venta(db=db, obj=bd_factura,nro_docum=result)
+    La empresa sale del token y el numero (serie + consecutivo) lo toma create_venta
+    de la resolucion del documento, dentro de la misma transaccion de la venta:
+    lo que el cliente mande como serie/nroDocum/secuencia se ignora."""
+    bd_factura.id_emp = contexto.id_emp
+    venta, repetida = repositoty_ventas.create_venta(db=db, obj=bd_factura)
+    # Se devuelve el numero real asignado, no el tentativo que vio el cajero (None si lo asigna el proveedor).
+    bd_factura.id_trans = venta.id_trans
+    bd_factura.nro_docum = venta.nro_docum
+    bd_factura.serie_docum = venta.serie_docum
+    fe = emision.resumen(db, contexto.id_emp, venta.id_trans)
+    db.close()  # la venta ya esta guardada: no se retiene la conexion mientras se envia
+    # Facturacion electronica: el primer intento corre DESPUES de responder (el worker es el respaldo)
+    if fe is not None:
+        tareas.add_task(emision.intentar_ahora, contexto.id_emp, bd_factura.id_trans, "directa")
     return {
             "status": "success",
-            "message": "Factura creada exitosamente",
+            "message": "La factura ya estaba registrada" if repetida else "Factura creada exitosamente",
+            "repetida": repetida,
+            "facturaElectronica": fe,
             "data": bd_factura  # Omites el objeto completo para ahorrar recursos
     }
 
@@ -70,44 +88,39 @@ def actualizar_venta(id_trans: int, bd_factura: schema_ventas.ventaCreate, db: S
     }
 
 @router.post("/savepos")
-def create_venta_pos(bd_factura: schema_ventas.ventaCreate, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def create_venta_pos(bd_factura: schema_ventas.ventaCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Crea una venta/factura actualizando serie y secuencia desde el documento."""
-    
-    # 1. Buscar el documento base en la base de datos
-    docum = repository_docum.consulta_x_documento(
-        db, bd_factura.id_emp, bd_factura.id_sucursal_emp, bd_factura.documento
-    )
-    
-    # 2. Validación crucial: Si no existe el documento, lanzar un 404
-    if not docum:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail=f"No se encontró el documento '{bd_factura.documento}' para la empresa y sucursal especificadas."
-        )
-    
-    # 3. Asignar los campos vacíos de bd_factura con los datos de la BD
-    # Nota: Asegúrate de que 'serie_docum' y 'secuencia' existan en tu modelo 'docum'
-    bd_factura.serie_docum = docum.serie_docum
-    bd_factura.secuencia = docum.secuencia
 
-    print(f"Secuencia actualizada: {bd_factura.secuencia}")
+    # La empresa de la venta sale del token, no del payload (el cliente mandaba idEmp=1
+    # fijo y el documento de otra empresa no se encontraba).
+    bd_factura.id_emp = contexto.id_emp
 
-    # 4. Obtener el siguiente numero via md_numeradores (mismo mecanismo por-empresa
-    # que ya usa /save para venta-directa) - antes usaba NumeradorNextReal (nextval()
-    # nativo de Postgres sobre m_documventas), dejado asi deliberadamente cuando se
-    # migro /save; ahora se alinea tambien.
-    result = repository_numerador.siguiente_numerador(db, bd_factura.id_emp, bd_factura.secuencia)
-    if result is None:
-        # La empresa no requiere consecutivo: respeta lo que envio el formulario
-        result = bd_factura.nro_docum
-    print(f"Numerador generado: {result}")
-    bd_factura.nro_docum = result
+    # Descuento maximo del rol del usuario (m_confcomercial_dctoxrol), encabezado y lineas.
+    repository_confcomercial.validar_descuento_venta(
+        db, contexto.usuario.id_usuario, contexto.id_emp,
+        bd_factura.porc_dcto, [d.porc_dcto for d in bd_factura.detalles])
     
-    # 5. Crear la venta en el repositorio
-    repositoty_ventas.create_venta(db=db, obj=bd_factura, nro_docum=result)
-    
+    # El documento (y su resolucion) se resuelven y el numero se toma dentro de
+    # create_venta, en la misma transaccion de la venta.
+    venta, repetida = repositoty_ventas.create_venta(db=db, obj=bd_factura)
+    bd_factura.id_trans = venta.id_trans
+    bd_factura.serie_docum = venta.serie_docum
+    bd_factura.nro_docum = venta.nro_docum
+    tiene_cola = emision.resumen(db, contexto.id_emp, venta.id_trans) is not None
+    # create_venta termino con un refresh, que abrio una transaccion: se cierra la sesion ANTES de esperar al
+    # proveedor para no llevarse una conexion del pool durante el intento (puede durar hasta timeout_pos_seg)
+    db.close()
+
+    # Facturacion electronica: intento inmediato para imprimir el ticket oficial si responde a tiempo; si no,
+    # la factura queda pendiente y el ticket sale provisional (el worker la retoma). Nunca falla la venta.
+    fe = emision.intentar_ahora(contexto.id_emp, bd_factura.id_trans, "pos") if tiene_cola else None
+    if fe and fe.get("numero") is not None:
+        bd_factura.serie_docum, bd_factura.nro_docum = fe["prefijo"], fe["numero"]
+
     return {
         "status": "success",
-        "message": "Factura creada exitosamente",
+        "message": "La factura ya estaba registrada" if repetida else "Factura creada exitosamente",
+        "repetida": repetida,
+        "facturaElectronica": fe,
         "data": bd_factura  # Omites el objeto completo para ahorrar recursos
     }

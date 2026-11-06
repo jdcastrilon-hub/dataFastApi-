@@ -25,8 +25,13 @@ class NotaFacturaBase(BaseModel):
     id_caja: Optional[int] = Field(None, alias="idCaja")
     fec_doc: datetime = Field(alias="fecDoc")
     documento: str = Field(alias="documento", max_length=16)
+    # El numero y la serie los asigna el servidor desde la resolucion del documento
+    # (repository_docum.tomar_numero_documento); lo que mande el cliente se ignora.
+    # Codigo emitido por GET /comercial/devolucionventas/nuevo-codigo al abrir la pantalla;
+    # create_nota lo exige al crear (las notas historicas no lo tienen).
+    codigo_unico: Optional[int] = Field(None, alias="codigoUnico")
     nro_docum: Optional[int] = Field(None, alias="nroDocum")
-    serie_docum: str = Field(alias="serie", max_length=8)
+    serie_docum: Optional[str] = Field(None, alias="serie", max_length=8)
     id_motivo: int = Field(alias="idMotivo")
     observacion: Optional[str] = Field(None, alias="observacion", max_length=250)
     imp_neto: Decimal = Field(alias="impNeto")
@@ -54,6 +59,13 @@ class NotaFacturaBase(BaseModel):
 
 class NotaFacturaCreate(NotaFacturaBase):
     pass
+
+
+# Codigo unico emitido por el servidor al abrir la pantalla (ver repository_numerador)
+class CodigoUnico(BaseModel):
+    codigo_unico: int = Field(alias="codigoUnico")
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 # --- Esquemas para el Detalle ---
@@ -99,7 +111,7 @@ class PaginatedNotaFacturaResponse(BaseModel):
 class NotaFacturaPaginacion(BaseModel):
     id_trans: int
     fec_doc: date = Field(alias="Fecha")
-    nro_docum: int = Field(alias="NumNota")
+    nro_docum: Optional[int] = Field(None, alias="NumNota")
     status: str = Field(alias="Status", max_length=2)
     imp_total: Decimal = Field(alias="Importe")
     cliente: "ClienteSimple"

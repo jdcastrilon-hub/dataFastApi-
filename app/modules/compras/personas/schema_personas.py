@@ -18,6 +18,8 @@ class PersonaDetalle(BaseModel):
     telefono: Optional[str] = Field(None, alias="telefono", max_length=60)
     mail: Optional[str] = Field(None, alias="email", max_length=60)
     id_ciudad: int = Field(alias="idCiudad")
+    # J = juridica, N = natural (dato propio de la persona; una natural puede tener NIT).
+    tipo_persona: str = Field("N", alias="tipoPersona", pattern="^[JN]$")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)

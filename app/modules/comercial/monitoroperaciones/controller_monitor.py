@@ -87,10 +87,9 @@ def exportar_precios(
 
 @router.get("/precios/historial", response_model=List[schema_monitor.PrecioHistorialLinea])
 def get_precios_historial(
-    id_emp: int,
     id_articulo: int,
     id_lista: int,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
-    return repository_monitor.get_precio_historial(db, id_emp, id_articulo, id_lista)
+    return repository_monitor.get_precio_historial(db, contexto.id_emp, id_articulo, id_lista)

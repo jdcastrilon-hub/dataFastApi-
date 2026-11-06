@@ -49,9 +49,10 @@ def get_cierres_paginated(db: Session, page: int, size: int, idempresa: int, tex
 # Resumen agrupado de td_abrirturno para el turno - lo que el formulario de cierre
 # usa para pre-llenar la grilla (importe_sistema por concepto/medio de pago/signo)
 # antes de que el usuario ingrese lo realmente contado.
-def get_resumen_cierre(db: Session, id_turno: int):
+def get_resumen_cierre(db: Session, id_turno: int, id_emp: int):
     turno = db.query(model_turno.TAbrirTurno).filter(
-        model_turno.TAbrirTurno.id == id_turno
+        model_turno.TAbrirTurno.id == id_turno,
+        model_turno.TAbrirTurno.id_emp == id_emp
     ).options(joinedload(model_turno.TAbrirTurno.caja)).first()
 
     if not turno:
@@ -108,10 +109,11 @@ def get_resumen_cierre(db: Session, id_turno: int):
 # debe ser de la empresa activa (m_cajas.id_emp) y seguir abierto.
 def registrar_arqueo(db: Session, id_emp: int, usuario: str, obj: schema_cierreturno.ArqueoCreate):
     turno = db.query(model_turno.TAbrirTurno).filter(
-        model_turno.TAbrirTurno.id == obj.id_turno
-    ).options(joinedload(model_turno.TAbrirTurno.caja)).first()
+        model_turno.TAbrirTurno.id == obj.id_turno,
+        model_turno.TAbrirTurno.id_emp == id_emp
+    ).first()
 
-    if not turno or not turno.caja or turno.caja.id_emp != id_emp:
+    if not turno:
         raise HTTPException(status_code=404, detail="Turno no encontrado")
     if not turno.status:
         raise HTTPException(status_code=400, detail="Este turno ya esta cerrado")
@@ -137,11 +139,13 @@ def registrar_arqueo(db: Session, id_emp: int, usuario: str, obj: schema_cierret
 # tienen factura/cliente - se reusa el mismo shape de respuesta (menos codigo
 # nuevo en el frontend) pero id_referencia apunta a t_movcajas, no a t_facturas,
 # asi que necesita su propio JOIN. "tipo" le dice al frontend cual es cual.
-def get_detalle_concepto(db: Session, id_turno: int, concepto: str, id_mediopago: int, signo: int):
+def get_detalle_concepto(db: Session, id_turno: int, concepto: str, id_mediopago: int, signo: int, id_emp: int):
     # Mismo criterio de arqueo ciego que get_resumen_cierre: un turno ABIERTO sin
     # arqueo no puede ver el detalle del sistema. Los turnos ya cerrados siguen
     # consultables (incluidos los anteriores al arqueo, que no tienen imp_arqueo).
-    turno = db.query(model_turno.TAbrirTurno).filter(model_turno.TAbrirTurno.id == id_turno).first()
+    turno = db.query(model_turno.TAbrirTurno).filter(
+        model_turno.TAbrirTurno.id == id_turno,
+        model_turno.TAbrirTurno.id_emp == id_emp).first()
     if not turno:
         raise HTTPException(status_code=404, detail="Turno no encontrado")
     if turno.status and turno.imp_arqueo is None:
@@ -164,7 +168,7 @@ def get_detalle_concepto(db: Session, id_turno: int, concepto: str, id_mediopago
     else:
         query = text("""
             SELECT ta.fecha, ta.id_referencia AS id_trans, ta.importe,
-                   (f.serie_docum || CAST(f.nro_docum AS varchar)) AS factura,
+                   COALESCE(f.serie_docum || CAST(f.nro_docum AS varchar), 'Pendiente') AS factura,
                    f.imp_total AS importe_total_factura,
                    COALESCE(c.nom_cliente, '') AS cliente,
                    'Factura' AS tipo
@@ -183,9 +187,10 @@ def get_detalle_concepto(db: Session, id_turno: int, concepto: str, id_mediopago
     }).mappings().all()
 
 
-def get_cierre_by_id(db: Session, id: int):
+def get_cierre_by_id(db: Session, id: int, id_emp: int):
     return db.query(model_cierreturno.TCierreTurno).filter(
-        model_cierreturno.TCierreTurno.id_trans == id
+        model_cierreturno.TCierreTurno.id_trans == id,
+        model_cierreturno.TCierreTurno.id_emp == id_emp
     ).options(
         joinedload(model_cierreturno.TCierreTurno.detalles).joinedload(model_cierreturno.TDCierreTurno.mediopago),
         joinedload(model_cierreturno.TCierreTurno.turno).joinedload(model_turno.TAbrirTurno.caja)
@@ -196,12 +201,17 @@ def get_cierre_by_id(db: Session, id: int):
 # a partir de get_resumen_cierre - este repositorio no vuelve a agrupar td_abrirturno)
 # y llama sp_comercial_cierreturno, que traslada el dinero a p_movimientocajas y
 # marca el turno como cerrado (t_abrirturno.status = false).
-def create_cierre(db: Session, obj: schema_cierreturno.CierreTurnoCreate):
+def create_cierre(db: Session, obj: schema_cierreturno.CierreTurnoCreate, id_emp: int):
     # No se puede cerrar saltandose el arqueo ciego (ej. llamando la API directo).
     # Antes del try: este error no es de BD, el except de abajo asume e.orig.
-    turno = db.query(model_turno.TAbrirTurno).filter(model_turno.TAbrirTurno.id == obj.id_turno).first()
+    # El turno debe ser de la empresa activa; la empresa del cierre sale del token,
+    # no del payload.
+    turno = db.query(model_turno.TAbrirTurno).filter(
+        model_turno.TAbrirTurno.id == obj.id_turno,
+        model_turno.TAbrirTurno.id_emp == id_emp).first()
     if not turno:
         raise HTTPException(status_code=404, detail="Turno no encontrado")
+    obj.id_emp = id_emp
     if turno.imp_arqueo is None:
         raise HTTPException(status_code=400, detail="Debes registrar el arqueo del turno antes de cerrarlo")
 

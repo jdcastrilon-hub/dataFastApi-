@@ -17,6 +17,7 @@ class ImpuestoBase(BaseModel):
     tasa_impu: str = Field(alias="tasaImpuesto", max_length=10)
     nombre_tasa: str = Field(alias="descripcionTasa", max_length=50)
     es_exenta: str = Field(alias="exenta", max_length=2)
+    es_excluido: bool = Field(False, alias="excluido")
     porc_tasa: Decimal = Field(alias="porcentaje")
 
     model_config = ConfigDict(
@@ -52,6 +53,7 @@ class ImpuestoCreate(BaseModel):
     tasa_impu: Optional[str] = Field(alias="tasaImpuesto", max_length=10, default=None)
     nombre_tasa: str = Field(alias="nombreTasa", max_length=50)
     es_exenta: str = Field(alias="exenta", max_length=2)
+    es_excluido: bool = Field(False, alias="excluido")
     porc_tasa: Decimal = Field(alias="porcentaje")
     imp_minimo: Decimal = Field(alias="impMinimo")
     cuenta_vta: str = Field(alias="cuentaVenta", max_length=15)
@@ -74,6 +76,7 @@ class ImpuestoPaginacion(BaseModel):
     tasa_impu: str = Field(alias="tasaImpuesto", max_length=10)
     nombre_tasa: str = Field(alias="nombreTasa", max_length=50)
     es_exenta: str = Field(alias="exenta", max_length=2)
+    es_excluido: bool = Field(False, alias="excluido")
     porc_tasa: Decimal = Field(alias="porcentaje")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     tipo_impuesto: Optional[TipoImpuestoSimple] = None

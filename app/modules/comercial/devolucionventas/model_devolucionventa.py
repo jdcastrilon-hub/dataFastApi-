@@ -33,8 +33,13 @@ class NotaFactura(Base):
     # Identidad propia de ESTA nota (su propio numerador) - no confundir con
     # id_trans_ref (a que factura referencia).
     documento = Column(String(16), nullable=False)
-    nro_docum = Column(Integer, nullable=False)
-    serie_docum = Column(String(8), nullable=False)
+    # Numero fiscal de la nota (serie + numero): NULL = pendiente (ver models_ventas.Factura)
+    nro_docum = Column(Integer, nullable=True)
+    serie_docum = Column(String(8), nullable=True)
+    # Resolucion (prefijo + consecutivo) de la que salio el numero de esta nota
+    id_resolucion = Column(Integer, ForeignKey("public.m_resoluciones.id"), nullable=True)
+    # Codigo emitido por el servidor al abrir la pantalla (idempotencia ante doble envio)
+    codigo_unico = Column(BigInteger, nullable=True)
 
     id_motivo = Column(Integer, ForeignKey("public.m_motivodevolucionventa.id"), nullable=False)
     observacion = Column(String(250), nullable=True)

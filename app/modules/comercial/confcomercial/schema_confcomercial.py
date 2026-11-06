@@ -24,6 +24,14 @@ class BodegaSimple(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
+# Maximo % de descuento que puede dar el usuario autenticado (ilimitado = superadmin).
+class MiDescuento(BaseModel):
+    ilimitado: bool
+    max_descuento: Optional[Decimal] = Field(None, alias="maxDescuento")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
 # --- Grilla de "que rol puede aplicar descuento y hasta cuanto" ---
 class DctoRolBase(BaseModel):
     id_rol: int = Field(alias="idRol")

@@ -55,6 +55,7 @@ def create_medio_pago(db: Session, obj: schema_medio.MedioPagoCreate):
         tipo=obj.tipo,
         orden=obj.orden,
         id_banco=obj.id_banco,
+        cod_dian=obj.cod_dian,
         logs=_limitar_logs([log.model_dump() for log in obj.logs] if obj.logs else []),
         fecha_mod=obj.fecha_mod
     )
@@ -72,6 +73,7 @@ def update_medio_pago(db: Session, id: int, obj: schema_medio.MedioPagoCreate):
     db_medio.tipo = obj.tipo
     db_medio.orden = obj.orden
     db_medio.id_banco = obj.id_banco
+    db_medio.cod_dian = obj.cod_dian
     db_medio.logs = _limitar_logs([log.model_dump() for log in obj.logs] if obj.logs else [])
     db_medio.fecha_mod = obj.fecha_mod
 

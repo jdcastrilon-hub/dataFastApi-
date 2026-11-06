@@ -25,6 +25,8 @@ class Persona(Base):
     telefono = Column(String(60), nullable=True)
     mail = Column(String(60), nullable=True)
     id_ciudad = Column(Integer, nullable=False)
+    # J = juridica, N = natural (CHECK ck_m_personas_tipo_persona). Una natural puede tener NIT.
+    tipo_persona = Column(String(1), nullable=False, server_default="N")
     logs = Column(JSON, nullable=True)
     fecha_mod = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 

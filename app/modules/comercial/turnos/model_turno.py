@@ -10,6 +10,10 @@ class TAbrirTurno(Base):
     
     # Llaves que forman la relación con m_cajas
     id_caja = Column(Integer,ForeignKey("m_cajas.id"), nullable=False)
+    # Empresa del turno (la misma de su caja). Cada empresa es un proceso
+    # independiente: un usuario puede tener un turno abierto por empresa, y la base
+    # lo garantiza con el indice unico parcial (usuario, id_emp) WHERE status.
+    id_emp = Column(Integer, ForeignKey("public.md_empresas.id_emp"), nullable=False)
     
     fec_doc = Column(Date, nullable=True)
     # Se fija UNA sola vez al crear el turno (nunca se toca en update_turno) - es la

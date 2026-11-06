@@ -35,6 +35,17 @@ def obtener_confcomercial(
     return data
 
 
+@router.get("/mi-descuento", response_model=schema_confcomercial.MiDescuento)
+def mi_descuento(
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Maximo % de descuento que el usuario autenticado puede dar segun su rol
+    (superadmin: sin tope). Lo usan las pantallas de venta para validar al digitar."""
+    ilimitado, maximo = repository_confcomercial.get_max_descuento_usuario(
+        db, contexto.usuario.id_usuario, contexto.id_emp)
+    return schema_confcomercial.MiDescuento(ilimitado=ilimitado, maxDescuento=maximo)
+
+
 @router.put("/save")
 def guardar_confcomercial(
     obj: schema_confcomercial.ConfComercialBase,

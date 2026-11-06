@@ -45,13 +45,14 @@ def get_monitorcomprasrealizadas_data(
 @router.get("/kardex", response_model=List[schema_monitor.MovimientoStock])
 def get_kardex(
     id_articulo: int,
-    id_codbarra: int,
+    id_codbarra: int = 0,
+    id_bodega: int = 0,
     fecha_inicial: Optional[date] = None,
     fecha_final: Optional[date] = None,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
-    return repository_monitor.get_kardex_articulo(db, id_articulo, id_codbarra, fecha_inicial, fecha_final)
+    return repository_monitor.get_kardex_articulo(db, contexto.id_emp, id_articulo, id_codbarra, id_bodega, fecha_inicial, fecha_final)
 
 
 @router.get("/inventario/export")

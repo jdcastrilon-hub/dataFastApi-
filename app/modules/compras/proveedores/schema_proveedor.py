@@ -40,10 +40,12 @@ class PersonaBase(BaseModel):
     telefono:  str = Field(alias="telefono", max_length=60)
     mail: str = Field(alias="email", max_length=60)
     id_ciudad:  int = Field(alias="idCiudad")
+    # J = juridica, N = natural (dato propio de la persona; una natural puede tener NIT).
+    tipo_persona: str = Field("N", alias="tipoPersona", pattern="^[JN]$")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod",default=None)
 
     model_config = ConfigDict(
-    from_attributes=True,  
+    from_attributes=True,
     populate_by_name=True)
 
 class ProveedorCreate(ProveedorBase):

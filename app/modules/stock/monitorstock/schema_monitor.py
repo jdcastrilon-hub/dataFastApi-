@@ -57,6 +57,9 @@ class MovimientoStock(BaseModel):
     vista: str = Field(alias="vista")
     fecha_mod: Optional[datetime] = Field(default=None, alias="fecha_mod")
     usuario_mod: Optional[str] = Field(default=None, alias="usuario_mod")
+    # Factura (serie + numero fiscal) del documento, tomada de la cabecera por id_trans; 'Pendiente'
+    # si aun no tiene numero; None en documentos que no son facturas ni notas (ajuste, traslado...).
+    factura: Optional[str] = Field(default=None, alias="factura")
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -70,6 +73,9 @@ class MonitorValoracion(BaseModel):
     number: int
     size: int
     valorTotalInventario: float
+    valorVentaTotal: float
+    utilidadTotal: float
+    filasSinPrecio: int
     detalles: List[ValoracionDisponible]
 
     class Config:
@@ -80,12 +86,21 @@ class ValoracionDisponible(BaseModel):
     bodega: str = Field(alias="bodega")
     categoria: str = Field(alias="categoria")
     subcategoria: str = Field(alias="subcategoria")
+    id_bodega: int = Field(alias="idbodega")
     id_articulo: int = Field(alias="idarticulo")
     cod_articulo: str = Field(alias="codarticulo")
     nom_articulo: str = Field(alias="nomarticulo")
     unidad: str = Field(alias="unidad")
     cantidad: float = Field(alias="cantidad")
     costo_unitario: float = Field(alias="costounitario")
+    id_lista: int = Field(alias="idlista")
+    # Los campos de precio son None cuando el articulo no tiene precio en la lista general
+    # (o costo 0 para utilidad y markup): la pantalla muestra "—", nunca 0.
+    precio_sin_iva: Optional[float] = Field(default=None, alias="preciosiniva")
+    precio_con_iva: Optional[float] = Field(default=None, alias="precioconiva")
+    utilidad_unitaria: Optional[float] = Field(default=None, alias="utilidadunitaria")
+    # Utilidad y % utilidad se calculan contra el precio CON IVA (% = utilidad / precio con IVA)
+    porc_utilidad: Optional[float] = Field(default=None, alias="porcutilidad")
     valor_total: float = Field(alias="valortotal")
 
     model_config = ConfigDict(

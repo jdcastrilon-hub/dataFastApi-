@@ -1,12 +1,16 @@
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import String, cast, desc, or_, text
+from sqlalchemy import String, cast, desc, func, or_, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session , joinedload
 
+from app.core.Facturaelectronica import repository_facturacionelectronica
+from app.core.Facturaelectronica.model_facturacionelectronica import FacturaElectronica
+from app.core.numeradores import repository_numerador
 from app.exceptions import TransaccionValidationError
 from app.modules.comercial.clientes import model_cliente
+from app.modules.comercial.documentos import repository_docum
 from . import models_ventas, schema_ventas
 
 
@@ -78,12 +82,40 @@ def _validar_detalles_pago(obj: schema_ventas.ventaCreate):
             detail=f"La suma de los medios de pago (${suma}) no coincide con el total de la venta (${obj.imp_total})."
         )
 
-#Crear venta
-def create_venta(db: Session, obj: schema_ventas.ventaCreate, nro_docum : int) :
+def _misma_venta(existente: models_ventas.Factura, obj: schema_ventas.ventaCreate) -> None:
+    """El codigo ya pertenece a una venta: solo es un reenvio si es la MISMA venta. Si el
+    contenido cambio (p. ej. el formulario no se reinicio tras guardar y se armo otra
+    venta) se avisa en vez de devolver en silencio la anterior."""
+    if existente.id_cliente != obj.id_cliente or existente.imp_total != obj.imp_total:
+        raise HTTPException(
+            status_code=409,
+            detail=f"El código único ya fue usado por la factura {existente.serie_docum or ''}{existente.nro_docum or '(número pendiente)'} "
+                   f"con otro contenido. Recarga la pantalla para registrar una venta nueva.")
+
+
+#Crear venta. Devuelve (venta, repetida): repetida=True si el codigo unico ya tenia una venta
+#(doble clic, reenvio tras perder la respuesta) y entonces NO se crea nada nuevo.
+def create_venta(db: Session, obj: schema_ventas.ventaCreate) :
     _validar_detalles_pago(obj)
     try:
+        # Idempotencia: el codigo lo emitio el servidor al abrir la pantalla. El candado
+        # serializa dos envios simultaneos del mismo codigo; el segundo ya ve la venta del primero.
+        repository_numerador.validar_y_bloquear_codigo_unico(db, obj.id_emp, obj.codigo_unico)
+        existente = db.query(models_ventas.Factura).filter(
+            models_ventas.Factura.id_emp == obj.id_emp,
+            models_ventas.Factura.codigo_unico == obj.codigo_unico).first()
+        if existente is not None:
+            _misma_venta(existente, obj)
+            db.rollback()  # no hay nada que guardar: libera el candado de inmediato
+            return existente, True
+
         # Convertimos la lista de objetos LogEntry a una lista de diccionarios
         logs_dict = [log.model_dump() for log in obj.logs]
+        # El numero sale de la resolucion del documento DENTRO de esta transaccion
+        # (sin commit intermedio): si algo falla mas abajo el rollback devuelve el
+        # consecutivo y no queda hueco en la numeracion.
+        docum, serie_docum, nro_docum, id_resolucion = repository_docum.tomar_numero_documento(
+            db, obj.id_emp, obj.id_sucursal_emp, obj.documento, "Factura")
         # 1. Crear el objeto principal
         bd_venta = models_ventas.Factura(
             id_emp=obj.id_emp,
@@ -93,9 +125,11 @@ def create_venta(db: Session, obj: schema_ventas.ventaCreate, nro_docum : int) :
             id_bodega =obj.id_bodega,
 
             fec_doc =obj.fec_doc,
-            documento=obj.documento,
+            documento=docum.documento,
             nro_docum=nro_docum,
-            serie_docum=obj.serie_docum,
+            serie_docum=serie_docum,
+            id_resolucion=id_resolucion,
+            codigo_unico=obj.codigo_unico,
 
             documento_ref="",            
             nro_ref=0,            
@@ -153,10 +187,18 @@ def create_venta(db: Session, obj: schema_ventas.ventaCreate, nro_docum : int) :
             )     
 
         
+        # Facturacion electronica: si la empresa la tiene activa, la factura entra a la cola de envio como
+        # ULTIMO paso de la transaccion (si algo fallo antes, el rollback no deja fila). No envia nada aqui.
+        repository_facturacionelectronica.encolar_factura(db, obj.id_emp, bd_venta.id_trans, obj.codigo_unico)
+
         db.commit()
         db.refresh(bd_venta)
-        return bd_venta
+        return bd_venta, False
 
+    except HTTPException:
+        # Resolucion vencida/agotada/inactiva o documento invalido: se devuelve el contador.
+        db.rollback()
+        raise
     except (IntegrityError, DataError):
         # No se envuelve: se deja que el manejador global responda con el mensaje
         # amigable especifico (mismo motivo que en repository_compras.create_compra).
@@ -181,6 +223,16 @@ def update_venta(db: Session, id_trans: int, id_emp: int, obj: schema_ventas.ven
         ).first()
         if not bd_venta:
             raise HTTPException(status_code=404, detail="Venta no encontrada")
+
+        # Si la factura ya se envio (o se esta enviando) como factura electronica no se puede editar: la
+        # correccion es una nota credito. El bloqueo de la fila evita que el envio la tome a mitad de la edicion.
+        cola = db.query(FacturaElectronica).filter(
+            FacturaElectronica.id_emp == id_emp, FacturaElectronica.id_trans == id_trans).with_for_update().first()
+        if cola is not None and cola.estado in ("ENVIANDO", "VALIDADA"):
+            raise HTTPException(
+                status_code=400,
+                detail="La factura electrónica ya fue enviada (o se está enviando): no se puede editar. "
+                       "Corrígela con una nota crédito.")
 
         bd_venta.id_cliente = obj.id_cliente
         bd_venta.id_sucursal_emp = obj.id_sucursal_emp
@@ -235,6 +287,11 @@ def update_venta(db: Session, id_trans: int, id_emp: int, obj: schema_ventas.ven
             text("CALL public.sp_general_control_transacciones(:parm_trans)"),
             {"parm_trans": id_trans}
         )
+
+        # Editada la factura, vuelve a la cola desde cero (con ERROR_DATOS o RECHAZADA era justo lo que se arreglaba)
+        if cola is not None:
+            cola.estado, cola.intentos, cola.codigo_error, cola.ultimo_error = "PENDIENTE", 0, None, None
+            cola.proximo_intento = func.now()
 
         db.commit()
         db.refresh(bd_venta)

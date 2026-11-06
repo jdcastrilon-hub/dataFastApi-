@@ -15,6 +15,10 @@ class MedioPago(Base):
     # fija (Transferencia, Tarjeta) - Efectivo queda sin banco porque el destino
     # ya se resuelve por la caja de la venta (ver project_data_tesoreria_module).
     id_banco = Column(Integer, ForeignKey("m_banco.id"), nullable=True)
+    # Codigo DIAN/Factus del medio de pago (m_dian_catalogo, tipo MEDIO_PAGO). Lo elige
+    # el contador por empresa: no se siembra. La FK compuesta con la columna generada
+    # tipo_dian vive solo en la BD.
+    cod_dian = Column(String(10), nullable=True)
     fecha_mod = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     logs = Column(JSON, nullable=True)
 

@@ -18,13 +18,18 @@ class VentaBase(BaseModel):
     id_sucursal_emp : int = Field(alias="idSucursalEmp")
     fec_doc : datetime = Field(alias="fecDoc")
     documento: str = Field(alias="documento", max_length=16)
-    nro_docum: int= Field(alias="nroDocum")
-    serie_docum: str = Field(alias="serie", max_length=8)
-    # Optional: solo se usa de forma transitoria en /save para resolver el codigo
-    # de md_numeradores (ver controller_ventas.py) - no se persiste en t_facturas
-    # (igual que en compras, que ni siquiera tiene este campo), asi que al releer
-    # una venta ya guardada este atributo no existe en el objeto ORM.
-    secuencia: Optional[str] = Field(None, alias="secuencia", max_length=20)
+    # El numero y la serie los asigna el servidor desde la resolucion del documento
+    # (repository_docum.tomar_numero_documento): lo que mande el cliente se ignora,
+    # por eso tienen valor por defecto al crear. Al leer una venta traen el real.
+    # Codigo emitido por GET /comercial/ventas/nuevo-codigo al abrir la pantalla. Opcional aqui
+    # porque las ventas historicas no lo tienen; create_venta lo exige al crear.
+    codigo_unico: Optional[int] = Field(None, alias="codigoUnico")
+    # None = numero fiscal pendiente (lo asigna el proveedor de facturacion electronica al validar)
+    nro_docum: Optional[int] = Field(None, alias="nroDocum")
+    serie_docum: Optional[str] = Field(None, alias="serie", max_length=8)
+    # Ya no se usa (el consecutivo lo lleva la resolucion); se acepta solo para no
+    # romper a los clientes que todavia la mandan.
+    secuencia: Optional[str] = Field(None, alias="secuencia", max_length=50)
     id_bodega: int = Field(alias="idBodega")
     id_estado: int= Field(alias="idEstado")
     # Optional: solo aplica cuando hay turno/caja POS abierto al momento de vender.
@@ -72,6 +77,13 @@ class VentaBase(BaseModel):
     model_config = ConfigDict(
     from_attributes=True,
     populate_by_name=True)
+
+
+# Codigo unico emitido por el servidor al abrir la pantalla (ver repository_numerador)
+class CodigoUnico(BaseModel):
+    codigo_unico: int = Field(alias="codigoUnico")
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 # --- Esquemas para el Detalle ---
@@ -139,7 +151,7 @@ class PaginatedVentaResponse(BaseModel):
 class VentaPaginacion(BaseModel):
     id_trans: int
     fec_doc: date = Field(alias="Fecha")
-    nro_docum: int = Field(alias="NumDocum")
+    nro_docum: Optional[int] = Field(None, alias="NumDocum")
     documento: str = Field(alias="Documento", max_length=16)
     imp_total: Decimal = Field(alias="Importe")
     cliente: ClienteSimple

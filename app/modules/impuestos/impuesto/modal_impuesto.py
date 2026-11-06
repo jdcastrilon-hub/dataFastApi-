@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, Numeric, String, JSON, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import Boolean, Column, Integer, Numeric, String, JSON, DateTime, ForeignKey, UniqueConstraint
 from app.database import Base
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
@@ -13,6 +13,8 @@ class TipoImpuesto(Base):
     id = Column(Integer, primary_key=True)
     tipoimpu = Column(String(20), nullable=False)
     nombre_impuesto = Column(String(80), nullable=False)
+    # Codigo DIAN/Factus del impuesto (m_dian_catalogo, tipo IMPUESTO: 01 IVA, 04 INC...).
+    cod_dian = Column(String(10), nullable=True)
 
 
 class Impuesto(Base):
@@ -28,6 +30,9 @@ class Impuesto(Base):
     tasa_impu = Column(String(10), nullable=False)
     nombre_tasa = Column(String(50), nullable=False)
     es_exenta = Column(String(2), nullable=False)
+    # Excluido = no causa IVA por ley (Factus is_excluded); exento = gravado a tarifa 0%.
+    # La BD exige tasa 0 y es_exenta <> 'S' cuando es_excluido (ck_m_impuesto_excluido).
+    es_excluido = Column(Boolean, nullable=False, default=False)
     porc_tasa = Column(Numeric, nullable=False)
     imp_minimo = Column(Numeric, nullable=False)
     cuenta_vta = Column(String(15), nullable=False)

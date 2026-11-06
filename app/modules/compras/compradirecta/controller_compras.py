@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status,Query
+from decimal import Decimal
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from typing import List
 from app.database import get_db
@@ -22,16 +24,40 @@ router = APIRouter(
 # mas abajo). Si esta activo, valida que ningun precio > 0 quede por debajo de su
 # propio costo - el frontend ya valida esto mismo (feedback inmediato), esto es la
 # defensa del lado del servidor para que un request directo no se salte la regla.
-def _validar_y_ajustar_precio_venta(compra: schema_compras.CompraCreate, conf) -> None:
+#
+# Ademas, el % de utilidad que deja ese precio sobre el costo CON IVA (misma base
+# que el markup de la grilla) no puede ser menor a la utilidad general de la
+# empresa (m_confcompras.porc_utilidad_general); sin utilidad general
+# configurada no se exige minimo. Tolerancia de 1 centavo por redondeo del precio.
+def _validar_y_ajustar_precio_venta(compra: schema_compras.CompraCreate, conf, db: Session) -> None:
     usar_precio_venta = bool(conf and conf.act_precio_compra)
+    utilidad_minima = conf.porc_utilidad_general if conf else None
+    tasas: dict[int, Decimal] = {}
+
     for det in compra.detalles:
         if not usar_precio_venta:
             det.imp_precio_vta = 0
-        elif det.imp_precio_vta and det.imp_precio_vta > 0 and det.imp_precio_vta < det.costo_unit:
-            raise HTTPException(
-                status_code=400,
-                detail=f"El precio de venta de '{det.ref_compras}' no puede ser menor al costo (${det.costo_unit})."
-            )
+        elif det.imp_precio_vta and det.imp_precio_vta > 0:
+            if det.imp_precio_vta < det.costo_unit:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"El precio de venta de '{det.ref_compras}' no puede ser menor al costo (${det.costo_unit})."
+                )
+            if utilidad_minima is not None and det.costo_unit > 0:
+                if det.id_tasaimp1 not in tasas:
+                    tasas[det.id_tasaimp1] = db.execute(
+                        text("SELECT porc_tasa FROM m_impuesto WHERE id = :id AND id_emp = :id_emp"),
+                        {"id": det.id_tasaimp1, "id_emp": compra.id_emp}
+                    ).scalar() or Decimal("0")
+                costo_con_iva = det.costo_unit * (1 + tasas[det.id_tasaimp1] / 100)
+                precio_minimo = costo_con_iva * (1 + utilidad_minima / 100)
+                if det.imp_precio_vta < precio_minimo - Decimal("0.01"):
+                    utilidad_actual = ((det.imp_precio_vta / costo_con_iva) - 1) * 100
+                    raise HTTPException(
+                        status_code=400,
+                        detail=(f"La utilidad de '{det.ref_compras}' ({utilidad_actual:.2f}%) es menor a la "
+                                f"utilidad mínima general ({utilidad_minima:.2f}%).")
+                    )
 
 #Buscar Compras por ID
 @router.get("/search", response_model=schema_compras.CompraBase)
@@ -69,7 +95,7 @@ def crear_compra(compra: schema_compras.CompraCreate, db: Session = Depends(get_
         "Falta configurar el estado de mercancía por defecto en Compras > "
         "Configuración antes de registrar una compra."
     )
-    _validar_y_ajustar_precio_venta(compra, conf)
+    _validar_y_ajustar_precio_venta(compra, conf, db)
 
     repository_compras.create_compra(db=db, obj=compra)
     return {
@@ -94,7 +120,7 @@ def actualizar_compra(id_trans: int,compra: schema_compras.CompraCreate, db: Ses
     # que ya trae la compra (ver ModoEdicion en el frontend), a diferencia de
     # crear_compra que lo resuelve de cero desde la configuracion.
     conf = repository_confcompras.get_confcompras(db, contexto.id_emp)
-    _validar_y_ajustar_precio_venta(compra, conf)
+    _validar_y_ajustar_precio_venta(compra, conf, db)
 
     repository_compras.update_compra(db=db,id_trans=id_trans, obj=compra)
     return {

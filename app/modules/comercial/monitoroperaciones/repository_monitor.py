@@ -87,7 +87,18 @@ def get_ventasrealizadas_data(
          "tipos_documento": param_tipos_documento, "solo_con_descuento": solo_con_descuento, "clientes": param_clientes, "articulos": param_articulos}
     ).all()
 
-    items = [row._mapping for row in result]
+    items = [dict(row._mapping) for row in result]
+
+    # La funcion del monitor no devuelve la vista (POS o venta directa): se agrega aca con una
+    # sola consulta sobre las facturas de la pagina (filtrada por empresa).
+    if items:
+        vistas = dict(db.execute(
+            text("SELECT id_trans, vista FROM t_facturas WHERE id_emp = :id_emp AND id_trans = ANY(:ids)"),
+            {"id_emp": id_emp, "ids": [i["id_trans"] for i in items]}
+        ).all())
+        for item in items:
+            item["vista"] = vistas.get(item["id_trans"])
+
     total_pages = (total_records + size - 1) // size
 
     return {

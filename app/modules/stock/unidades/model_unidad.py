@@ -17,7 +17,10 @@ class Unidad(Base):
     nom_unidad = Column(String(50), nullable=False)
     es_paquete = Column(String(2), nullable=False) # 'SI' / 'NO'
     convuni = Column(Integer, nullable=False)
-    
+    # Codigo DIAN/Factus de la unidad (m_dian_catalogo, tipo UNIDAD_MEDIDA). La FK
+    # compuesta con la columna generada tipo_dian vive solo en la BD.
+    cod_dian = Column(String(10), nullable=True)
+
     # Usamos JSONB porque es más eficiente para búsquedas en PostgreSQL
     logs = Column(JSONB, nullable=True)
     

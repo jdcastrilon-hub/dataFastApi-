@@ -25,6 +25,7 @@ class MedioPagoBase(BaseModel):
     # destino del dinero ya se resuelve por la caja de la venta.
     id_banco: Optional[int] = Field(None, alias="idBanco")
     banco: Optional[BancoSimple] = None
+    cod_dian: Optional[str] = Field(None, alias="codDian", max_length=10)
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     # Optional porque hay filas preexistentes en m_mediopagos con logs=NULL (creadas
     # antes de que este CRUD existiera) - una lista requerida rompe el GET /search
@@ -59,6 +60,7 @@ class MedioPagoPaginacion(BaseModel):
     tipo: str = Field(alias="tipo", max_length=20)
     orden: Optional[int] = Field(None, alias="orden")
     banco: Optional[BancoSimple] = None
+    cod_dian: Optional[str] = Field(None, alias="codDian", max_length=10)
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
     model_config = ConfigDict(

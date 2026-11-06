@@ -1,3 +1,5 @@
+import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request , status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -46,6 +48,8 @@ from app.modules.comercial.turnos.controller_turno import router as turno
 from app.modules.comercial.cierreturno.controller_cierreturno import router as cierreturno
 from app.modules.comercial.movimientocaja.controller_movcaja import router as movimientocaja
 from app.modules.comercial.documentos.controller_docum import router as documventas
+from app.modules.comercial.resoluciones.controller_resolucion import router as resoluciones
+from app.core.Facturaelectronica.controller_facturacionelectronica import router as facturacionelectronica
 from app.modules.comercial.monitoroperaciones.controller_monitor import router as monitoroperaciones
 from app.modules.tesoreria.conceptos.controller_conceptos import router as conceptos
 from app.modules.tesoreria.catalogos.bancos.controller_banco import router as bancos
@@ -58,6 +62,7 @@ from app.modules.prestamos.confprestamo.controller_confprestamo import router as
 from app.modules.prestamos.contratos.controller_prestamo import router as prestamos
 from app.modules.prestamos.monitor.controller_monitor import router as monitorprestamos
 from app.modules.comercial.confcomercial.controller_confcomercial import router as confcomercial
+from app.modules.core.dian.controller_dian import router as dian
 from app.modules.comercial.devolucionventas.controller_devolucionventa import router as devolucionventas
 from app.modules.comercial.motivosdevolucionventa.controller_motivodevolucionventa import router as motivosdevolucionventa
 from app.core.numeradores.controller_numerador import router as numeradores
@@ -65,7 +70,20 @@ from app.core.Services.ServiceInicializacion.controller_serviciosIni import rout
 from app.core.auth.controller_auth import router as inicioSesion
 from fastapi.middleware.cors import CORSMiddleware
  
-app = FastAPI(title="Mi ERP API", description=DESCRIPCION_API, swagger_ui_parameters=SWAGGER_UI_PARAMETERS)
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Modo embebido del worker de facturacion electronica (FE_WORKER_EMBEBIDO=1): SOLO para desarrollar sin un
+    segundo terminal. En el VPS el worker es un servicio aparte (python -m app.core.Facturaelectronica.worker)."""
+    detener = None
+    if os.getenv("FE_WORKER_EMBEBIDO") == "1":
+        from app.core.Facturaelectronica import worker
+        _hilo, detener = worker.iniciar_en_hilo()
+    yield
+    if detener is not None:
+        detener.set()
+
+
+app = FastAPI(title="Mi ERP API", description=DESCRIPCION_API, swagger_ui_parameters=SWAGGER_UI_PARAMETERS, lifespan=lifespan)
 
 # Origen(es) de entrada permitidos: localhost, o cualquier IP de red privada
 # (192.168.x.x / 10.x.x.x / 172.16-31.x.x) en el puerto 4200 - permite acceder
@@ -133,6 +151,8 @@ app.include_router(turno)
 app.include_router(cierreturno)
 app.include_router(movimientocaja)
 app.include_router(documventas)
+app.include_router(resoluciones)
+app.include_router(facturacionelectronica)
 app.include_router(monitoroperaciones)
 app.include_router(conceptos)
 app.include_router(bancos)
@@ -144,6 +164,7 @@ app.include_router(moneda)
 app.include_router(prestamos)
 app.include_router(monitorprestamos)
 app.include_router(confcomercial)
+app.include_router(dian)
 app.include_router(confcompras)
 app.include_router(categoriasxutilidad)
 app.include_router(devolucionventas)

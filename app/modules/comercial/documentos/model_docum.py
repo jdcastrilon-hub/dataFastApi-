@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, JSON
+from sqlalchemy import Column, ForeignKey, Integer, String, DateTime, JSON
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship, foreign
 from app.database import Base
@@ -15,6 +15,9 @@ class DocumentoVenta(Base):
     serie_docum = Column(String(8), nullable=False)
     clase_docum = Column(String(50), nullable=False)
     secuencia = Column(String(50), nullable=False)
+    # La resolucion es la duena del consecutivo y del prefijo (serie_docum se copia
+    # de su prefijo al guardar el documento). Ver comercial/resoluciones.
+    id_resolucion = Column(Integer, ForeignKey("public.m_resoluciones.id"), nullable=False)
     aplica_pos = Column(String(2), nullable=False)
     activo = Column(String(2), nullable=False)
     fecha_mod = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
@@ -29,3 +32,5 @@ class DocumentoVenta(Base):
         viewonly=True,
         uselist=False
     )
+
+    resolucion = relationship("Resolucion", viewonly=True)

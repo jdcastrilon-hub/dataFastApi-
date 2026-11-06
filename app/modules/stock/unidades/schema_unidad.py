@@ -15,6 +15,7 @@ class UnidadBase(BaseModel):
     nom_unidad: str = Field(alias="nomUnidad", max_length=50)
     es_paquete: str = Field(alias="esPaquete", max_length=2)
     convuni: int = Field(alias="convertUnidad")
+    cod_dian: Optional[str] = Field(None, alias="codDian", max_length=10)
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     logs: List[LogEntry]
 
@@ -38,6 +39,7 @@ class UnidadPaginacion(BaseModel):
     nom_unidad: str = Field(alias="nomUnidad", max_length=50)
     es_paquete: str = Field(alias="esPaquete", max_length=2)
     convuni: int = Field(alias="convertUnidad")
+    cod_dian: Optional[str] = Field(None, alias="codDian", max_length=10)
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
     model_config = ConfigDict(

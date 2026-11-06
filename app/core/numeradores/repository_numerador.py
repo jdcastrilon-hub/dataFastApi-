@@ -84,3 +84,50 @@ def previsualizar_numerador(db: Session, id_emp: int, codigo: str) -> Optional[i
 def formatear_numerador(valor: int, longitud: int = 6) -> str:
     """Aplica el padding de ceros, ej. 123 -> '000123'."""
     return str(valor).zfill(longitud)
+
+
+# --- Codigo unico de documento (idempotencia ante doble envio) ---------------------
+# Contador GLOBAL por empresa (no por documento) que se emite al ENTRAR a la pantalla de
+# venta / POS / nota credito. No es el numero de factura (ese sale de la resolucion y no
+# tiene huecos): este puede tenerlos, porque abrir la pantalla y no vender gasta uno.
+CODIGO_UNICO = "CODIGO_UNICO"
+
+
+def siguiente_codigo_unico(db: Session, id_emp: int) -> int:
+    """Emite el siguiente codigo unico de la empresa (con su propio commit, igual que
+    siguiente_numerador: no deja bloqueada la fila mientras el usuario arma la venta)."""
+    valor = siguiente_numerador(db, id_emp, CODIGO_UNICO)
+    if valor is None:
+        raise RuntimeError("El numerador CODIGO_UNICO no puede tener 'requiere_consecutivo' en falso.")
+    return valor
+
+
+def validar_y_bloquear_codigo_unico(db: Session, id_emp: int, codigo: Optional[int]) -> None:
+    """Prepara el guardado idempotente de un documento. Debe llamarse DENTRO de la
+    transaccion del documento, antes de buscar si ya existe uno con ese codigo:
+
+    - exige un codigo que el servidor haya emitido (<= contador de la empresa); si no,
+      un cliente podria inventar uno que luego choque con el que se emita de verdad;
+    - toma un candado por (empresa, codigo) hasta el commit/rollback: dos peticiones
+      simultaneas con el mismo codigo se serializan y la segunda ya ve el documento
+      que creo la primera.
+    """
+    # Se importa aqui para no acoplar este modulo (usado por todos) con FastAPI al cargarlo
+    from fastapi import HTTPException
+
+    if codigo is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Falta el código único del documento. Recarga la pantalla e intenta de nuevo.")
+
+    ultimo = db.execute(text("""
+        SELECT ultimo_valor FROM md_numeradores WHERE id_emp = :id_emp AND codigo = :codigo
+    """), {"id_emp": id_emp, "codigo": CODIGO_UNICO}).scalar()
+    if ultimo is None or codigo < 1 or codigo > ultimo:
+        raise HTTPException(
+            status_code=400,
+            detail="El código único del documento no es válido. Recarga la pantalla e intenta de nuevo.")
+
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:clave, 0))"),
+        {"clave": f"codigo_unico:{id_emp}:{codigo}"})

@@ -122,12 +122,9 @@ def _obtener_id_emp_de_bodega(db: Session, id_bodega: int):
 
 def _obtener_o_crear_proveedor_generico(db: Session, id_emp: int) -> int:
     """El proveedor es fijo (no aplica un proveedor real en una carga masiva de inventario).
-    Se crea un m_proveedores por empresa (particionada por id_emp, cod_tit - ver
-    m_proveedores_uniq). PERO m_personas es una tabla compartida entre empresas (no tiene
-    id_emp) y su cod_tit es UNIQUE global (m_personas_uniq): si otra empresa ya hizo una
-    carga masiva antes, la persona 'INVINICIAL' ya existe y hay que reutilizarla, no
-    volver a insertarla (eso violaria el unique global y tumbaba toda la transaccion,
-    incluso para empresas que nunca habian usado este proveedor)."""
+    Cada empresa tiene su propio m_proveedores y su propia persona 'INVINICIAL': m_personas
+    es unica por (id_emp, cod_tit) y m_proveedores solo puede apuntar a una persona de su
+    misma empresa (FK compuesta fk_m_proveedores_persona_emp)."""
     fila = db.execute(
         text("SELECT id_proveedor FROM m_proveedores WHERE id_emp=:e AND cod_tit=:c"),
         {"e": id_emp, "c": COD_TIT_PROVEEDOR_GENERICO}
@@ -136,18 +133,18 @@ def _obtener_o_crear_proveedor_generico(db: Session, id_emp: int) -> int:
         return fila[0]
 
     persona_existente = db.execute(
-        text("SELECT id_persona FROM m_personas WHERE cod_tit=:c"),
-        {"c": COD_TIT_PROVEEDOR_GENERICO}
+        text("SELECT id_persona FROM m_personas WHERE id_emp=:e AND cod_tit=:c"),
+        {"e": id_emp, "c": COD_TIT_PROVEEDOR_GENERICO}
     ).first()
 
     if persona_existente:
         id_persona = persona_existente[0]
     else:
         persona = db.execute(text("""
-            INSERT INTO m_personas (id_tipodoc, cod_tit, nombres, apellidos, nombre_completo, id_ciudad, fecha_mod)
-            VALUES (1, :c, 'Inventario Inicial', 'Sin Proveedor', 'Inventario Inicial - Sin Proveedor', 1, now())
+            INSERT INTO m_personas (id_emp, id_tipodoc, cod_tit, nombres, apellidos, nombre_completo, id_ciudad, fecha_mod)
+            VALUES (:e, 1, :c, 'Inventario Inicial', 'Sin Proveedor', 'Inventario Inicial - Sin Proveedor', 1, now())
             RETURNING id_persona
-        """), {"c": COD_TIT_PROVEEDOR_GENERICO}).first()
+        """), {"e": id_emp, "c": COD_TIT_PROVEEDOR_GENERICO}).first()
         id_persona = persona[0]
 
     proveedor = db.execute(text("""

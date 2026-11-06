@@ -184,6 +184,7 @@ def create_usuario(db: Session, obj: esquema_usuario.UsuarioCreate):
             telefono=obj.persona.telefono,
             mail=obj.persona.mail,
             id_ciudad=obj.persona.id_ciudad,
+            tipo_persona=obj.persona.tipo_persona,
             logs=logs_dict,
             fecha_mod=obj.fecha_mod
         )
@@ -261,6 +262,7 @@ def update_usuario(db: Session, usuario_id: int, id_emp: int, obj: esquema_usuar
                     "telefono": obj.persona.telefono,
                     "mail": obj.persona.mail,
                     "id_ciudad": obj.persona.id_ciudad,
+                    "tipo_persona": obj.persona.tipo_persona,
                     "fecha_mod": obj.fecha_mod
                 }, synchronize_session=False)
 
@@ -328,6 +330,7 @@ def update_mi_perfil(db: Session, id_usuario: int, obj: esquema_usuario.MiPerfil
             "telefono": obj.persona.telefono,
             "mail": obj.persona.mail,
             "id_ciudad": obj.persona.id_ciudad,
+            "tipo_persona": obj.persona.tipo_persona,
             "fecha_mod": obj.fecha_mod
         }, synchronize_session=False)
 

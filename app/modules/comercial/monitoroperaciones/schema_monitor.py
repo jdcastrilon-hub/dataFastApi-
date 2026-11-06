@@ -97,6 +97,9 @@ class VentaRealizada(BaseModel):
     # deja este campo sin resolver.
     nombre_caja: Optional[str] = Field(None, alias="caja", max_length=100)
     importe: Decimal = Field(alias="importe")
+    # 'VentaPOS' o 'VentaDirect' (t_facturas.vista): el monitor la usa para abrir el formulario
+    # correcto al ver el detalle de la factura.
+    vista: Optional[str] = Field(None, alias="vista")
 
     model_config = ConfigDict(
         from_attributes=True,

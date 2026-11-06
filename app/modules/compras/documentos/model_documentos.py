@@ -10,6 +10,8 @@ class TipoDocumento(Base):
     id = Column(Integer, primary_key=True, index=True)
     cod_tipodoc = Column(String(5), nullable=False)
     nom_tipodoc = Column(String(50), nullable=False)
+    # Codigo DIAN/Factus (m_dian_catalogo, tipo TIPO_DOCUMENTO: 13 cedula, 31 NIT...).
+    cod_dian = Column(String(10), nullable=True)
     # Genera la fecha automáticamente al insertar
     fecha_mod = Column(DateTime, nullable=False)
 

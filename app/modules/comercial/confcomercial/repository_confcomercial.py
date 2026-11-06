@@ -1,6 +1,10 @@
 from sqlalchemy import text
 from sqlalchemy.orm import Session, joinedload
+from fastapi import HTTPException
+from sqlalchemy import func
 from app.exceptions import TransaccionValidationError
+from app.modules.core.roles import model_rol
+from app.modules.core.roles.repository_rol import usuario_es_superadmin
 from . import model_confcomercial, schema_confcomercial
 
 MAX_LOGS_AUDITORIA = 10
@@ -30,6 +34,39 @@ def get_confcomercial(db: Session, id_emp: int):
         .filter(model_confcomercial.ConfComercial.id_emp == id_emp)
         .first()
     )
+
+
+# Maximo % de descuento que el usuario puede dar en la empresa. (ilimitado, maximo):
+# el superadmin no tiene tope; el resto toma el maximo de sus roles en la grilla
+# m_confcomercial_dctoxrol, y un rol ausente de la grilla no tiene permiso de
+# descuento (deny by default) -> 0.
+def get_max_descuento_usuario(db: Session, id_usuario: int, id_emp: int):
+    if usuario_es_superadmin(db, id_usuario, id_emp):
+        return True, None
+
+    maximo = (
+        db.query(func.max(model_confcomercial.ConfComercialDctoRol.max_descuento))
+        .join(model_rol.RolXUsuario, model_rol.RolXUsuario.id_rol == model_confcomercial.ConfComercialDctoRol.id_rol)
+        .filter(
+            model_rol.RolXUsuario.id_usuario == id_usuario,
+            model_confcomercial.ConfComercialDctoRol.id_emp == id_emp)
+        .scalar()
+    )
+    return False, maximo or 0
+
+
+# Rechaza la venta si algun descuento (del encabezado o de una linea) supera el
+# maximo del rol del usuario. Es la validacion que cuenta: el formulario ya avisa
+# al digitar, pero esto no se puede saltar llamando la API directamente.
+def validar_descuento_venta(db: Session, id_usuario: int, id_emp: int, porc_encabezado, porc_lineas) -> None:
+    ilimitado, maximo = get_max_descuento_usuario(db, id_usuario, id_emp)
+    if ilimitado:
+        return
+    mayor = max([porc_encabezado or 0, *[p or 0 for p in porc_lineas]])
+    if mayor > maximo:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Tu rol solo permite descuentos de hasta {maximo.normalize():f}%.")
 
 
 def get_roles_descuento(db: Session, id_emp: int):

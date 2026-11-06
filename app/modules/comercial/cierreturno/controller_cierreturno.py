@@ -26,10 +26,10 @@ def list_cierres_paginacion(
 def resumen_cierre(
     idTurno: int,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Agrupado de td_abrirturno (por concepto/medio de pago/signo) que alimenta
     la grilla del formulario de cierre - no persiste nada, es solo lectura."""
-    return repository_cierreturno.get_resumen_cierre(db, id_turno=idTurno)
+    return repository_cierreturno.get_resumen_cierre(db, id_turno=idTurno, id_emp=contexto.id_emp)
 
 
 @router.post("/arqueo")
@@ -55,18 +55,18 @@ def detalle_concepto(
     idMediopago: int,
     signo: int,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Nivel 2 del drill-down de cierre: facturas individuales detras de una
     fila agrupada de la grilla (mismo concepto/medio de pago/signo)."""
-    return repository_cierreturno.get_detalle_concepto(db, id_turno=idTurno, concepto=concepto, id_mediopago=idMediopago, signo=signo)
+    return repository_cierreturno.get_detalle_concepto(db, id_turno=idTurno, concepto=concepto, id_mediopago=idMediopago, signo=signo, id_emp=contexto.id_emp)
 
 
 @router.get("/search", response_model=schema_cierreturno.CierreTurnoBase)
 def obtener_cierre(
     id: int,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    bd_cierre = repository_cierreturno.get_cierre_by_id(db, id=id)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    bd_cierre = repository_cierreturno.get_cierre_by_id(db, id=id, id_emp=contexto.id_emp)
     if bd_cierre is None:
         raise HTTPException(status_code=404, detail="Cierre no encontrado")
     return bd_cierre
@@ -76,11 +76,11 @@ def obtener_cierre(
 def crear_cierre(
     cierre: schema_cierreturno.CierreTurnoCreate,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Cierra un turno: guarda cabecera+detalle ya agrupado (ver /resumen) y llama
     sp_comercial_cierreturno, que traslada el dinero a p_movimientocajas y marca
     t_abrirturno.status=false."""
-    bd_cierre = repository_cierreturno.create_cierre(db=db, obj=cierre)
+    bd_cierre = repository_cierreturno.create_cierre(db=db, obj=cierre, id_emp=contexto.id_emp)
     return {
         "status": "success",
         "message": "Turno cerrado exitosamente",

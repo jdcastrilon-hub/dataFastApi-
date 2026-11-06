@@ -100,6 +100,7 @@ def create_proveedor(db: Session, obj: schema_proveedor.ProveedorCreate):
                 telefono=obj.persona.telefono,
                 mail=obj.persona.mail,
                 id_ciudad=obj.persona.id_ciudad,
+                tipo_persona=obj.persona.tipo_persona,
                 logs=logs_dict,
                 fecha_mod=obj.fecha_mod
             )
@@ -169,6 +170,7 @@ def update_proveedor(db: Session, proveedor_id: int, obj: schema_proveedor.Prove
                     "telefono": obj.persona.telefono,
                     "mail": obj.persona.mail,
                     "id_ciudad": obj.persona.id_ciudad,
+                    "tipo_persona": obj.persona.tipo_persona,
                     "fecha_mod": obj.fecha_mod
                 }, synchronize_session=False)
 
