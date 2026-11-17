@@ -6,7 +6,7 @@ corrija el maestro). El constructor es independiente del proveedor: los codigos 
 guardan los maestros en `cod_dian`.
 """
 import re
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Dict, List, Optional
 
 from sqlalchemy import text
@@ -136,6 +136,10 @@ def _items(db: Session, id_emp: int, id_trans: int, faltantes: _Faltantes) -> Li
         articulo = f["cod_articulo"]
         if not f["unidad_dian"]:
             faltantes.agregar(f"La unidad de medida '{f['cod_unidad']}' no tiene código DIAN", articulo)
+        if Decimal(f["precio_unit"]) <= 0:
+            # El proveedor/DIAN no aceptan una linea sin valor (precio minimo 0.01): se avisa antes de enviar.
+            faltantes.agregar("La línea tiene precio 0: la factura electrónica no admite líneas sin valor "
+                              "(corrige el precio del artículo o de la lista de precios)", articulo)
         if f["id_impuesto"] is None:
             faltantes.agregar("Hay líneas sin impuesto", articulo)
         elif not f["impuesto_dian"]:
@@ -151,6 +155,28 @@ def _items(db: Session, id_emp: int, id_trans: int, faltantes: _Faltantes) -> Li
             # `referencia` suele repetir el nombre del articulo: solo es nota si agrega algo
             nota=nota if (nota := _limpiar(f["referencia"])) and nota.lower() != _limpiar(f["nom_articulo"]).lower() else None))
     return items
+
+
+_CENTAVO = Decimal("0.01")
+
+
+def _r2(valor: Decimal) -> Decimal:
+    """Redondeo a 2 decimales «mitad al par» (1761.905 -> 1761.90): el que se observa en el proveedor con dos facturas reales; si alguna vez difiere, el envio corrige con el total que el propio proveedor informa (ver emision._corregir_redondeo)."""
+    return valor.quantize(_CENTAVO, rounding=ROUND_HALF_EVEN)
+
+
+def total_calculado_por_el_proveedor(items: List[ItemDE]) -> Decimal:
+    """El total que el proveedor calcula con lo que le enviamos, linea por linea: valor bruto = cantidad x precio neto,
+    descuento = bruto x %, base = bruto - descuento, impuesto = base x tarifa, cada paso redondeado a 2 decimales.
+    Puede diferir en centavos del total de Nekoor (que calcula con el precio neto SIN redondear cuando la lista de
+    precios incluye IVA): esa diferencia es el `cash_rounding_amount` que hace cuadrar los medios de pago."""
+    total = Decimal("0")
+    for it in items:
+        bruto = _r2(it.cantidad * it.precio_unitario)
+        base = bruto - _r2(bruto * it.descuento_porcentaje / 100)
+        impuesto = sum((_r2(base * i.tasa / 100) for i in it.impuestos if not i.excluido), Decimal("0"))
+        total += base + impuesto
+    return total
 
 
 def _pagos(db: Session, cab, forma_pago: str, faltantes: _Faltantes) -> List[PagoDE]:
@@ -197,7 +223,9 @@ def construir_documento(db: Session, id_emp: int, id_trans: int) -> ResultadoCon
     items = _items(db, id_emp, id_trans, faltantes)
     pagos = _pagos(db, cab, forma_pago, faltantes)
 
-    redondeo = Decimal(cab["imp_total"]) - sum((p.importe for p in pagos), Decimal("0"))
+    # El proveedor valida que los medios de pago sumen su PROPIO total (items ya redondeados a 2 decimales), que puede
+    # diferir en centavos del de Nekoor: la diferencia viaja como ajuste de redondeo (`cash_rounding_amount`).
+    redondeo = sum((p.importe for p in pagos), Decimal("0")) - total_calculado_por_el_proveedor(items)
     if abs(redondeo) > TOPE_REDONDEO:
         faltantes.agregar(f"Los medios de pago no cuadran con el total de la factura (diferencia de {redondeo}).")
 

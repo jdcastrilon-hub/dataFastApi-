@@ -1,6 +1,6 @@
 import datetime
 
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Integer, JSON, Numeric, String, Text
+from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, ForeignKey, Integer, JSON, Numeric, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
@@ -20,6 +20,9 @@ class ProveedorFE(Base):
     url_sandbox = Column(String(200), nullable=False)
     url_produccion = Column(String(200), nullable=False)
     activo = Column(Boolean, nullable=False, default=True)
+    # Datos legales del proveedor tecnologico: se imprimen en la representacion grafica de la factura
+    razon_social = Column(String(100), nullable=True)
+    nit = Column(String(20), nullable=True)
 
 
 class FacturacionElectronicaConf(Base):
@@ -62,7 +65,7 @@ class FacturaElectronica(Base):
     reference_code = Column(String(60), nullable=False)
     estado = Column(String(15), nullable=False, default="PENDIENTE")
     intentos = Column(Integer, nullable=False, default=0)
-    proximo_intento = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
+    proximo_intento = Column(DateTime, nullable=False, server_default=func.now())
     enviando_desde = Column(DateTime, nullable=True)
     codigo_error = Column(String(30), nullable=True)
     ultimo_error = Column(Text, nullable=True)
@@ -73,9 +76,43 @@ class FacturaElectronica(Base):
     public_url = Column(Text, nullable=True)
     validada_en = Column(DateTime, nullable=True)
     errores_dian = Column(JSONB, nullable=True)
+    # Resolucion de numeracion con la que se valido ESTA factura (copia, para reimprimir facturas viejas tal como salieron)
+    resolucion_numero = Column(String(30), nullable=True)
+    resolucion_fecha = Column(Date, nullable=True)
+    resolucion_vigencia_hasta = Column(Date, nullable=True)
+    rango_desde = Column(BigInteger, nullable=True)
+    rango_hasta = Column(BigInteger, nullable=True)
     total_proveedor = Column(Numeric(14, 2), nullable=True)
     diferencia_total = Column(Numeric(14, 2), nullable=True)
-    payload = Column(JSONB, nullable=True)
+    # JSON (no JSONB): conserva el orden de los campos tal como se envio (cabecera, cliente, items al final)
+    payload = Column(JSON, nullable=True)
     respuesta = Column(JSONB, nullable=True)
-    creada_en = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
-    fecha_mod = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
+    creada_en = Column(DateTime, nullable=False, server_default=func.now())
+    fecha_mod = Column(DateTime, nullable=False, server_default=func.now())
+
+
+class FacturaElectronicaEvento(Base):
+    """Historia del ciclo de vida de una factura electronica: un registro por hecho (creada, cada intento de envio con su
+    resultado y duracion, reenvio manual, edicion de la venta, recuperacion de una fila atascada). Solo se agrega: nunca se
+    actualiza. Se escribe en la misma transaccion que el cambio de estado (ver repository_facturacionelectronica.registrar_evento)."""
+    __tablename__ = "t_fe_evento"
+    __table_args__ = {"schema": "public"}
+
+    TIPOS = ("CREADA", "INTENTO", "REENVIO", "EDICION", "RECUPERADA", "ELIMINACION")
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    id_emp = Column(Integer, nullable=False)
+    id_trans = Column(BigInteger, nullable=False)
+    id_factura_e = Column(Integer, ForeignKey("public.t_facturaelectronica.id", ondelete="CASCADE"), nullable=False)
+    fecha = Column(DateTime, nullable=False, server_default=func.now())
+    tipo = Column(String(15), nullable=False)
+    estado = Column(String(15), nullable=True)            # estado en que quedo la factura despues del hecho
+    codigo_error = Column(String(30), nullable=True)
+    mensaje = Column(Text, nullable=True)
+    origen = Column(String(15), nullable=True)            # VENTA, POS, DIRECTA, WORKER, MONITOR
+    intento = Column(Integer, nullable=True)
+    duracion_ms = Column(Integer, nullable=True)
+    http_estado = Column(Integer, nullable=True)
+    usuario = Column(String(50), nullable=True)
+    detalle = Column(JSONB, nullable=True)
+

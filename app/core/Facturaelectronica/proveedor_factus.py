@@ -9,7 +9,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Dict, List, Optional
 
@@ -233,15 +233,18 @@ class ProveedorFactus(ProveedorFE):
                 pago["due_date"] = p.vencimiento.isoformat()
             pagos.append(pago)
 
-        cuerpo: Dict[str, Any] = {
-            "reference_code": d.referencia, "document": DOCUMENTO_FACTURA, "operation_type": OPERACION_ESTANDAR,
-            "send_email": d.enviar_email, "payment_details": pagos,
-            "cash_rounding_amount": _dos_decimales(d.redondeo), "customer": cliente, "items": items,
-        }
-        if d.observacion:
-            cuerpo["observation"] = d.observacion
+        # Orden legible (tambien el que se guarda): cabecera, pagos, cliente y, al final, los items.
+        cuerpo: Dict[str, Any] = {"reference_code": d.referencia, "document": DOCUMENTO_FACTURA}
         if d.id_externo_rango:
             cuerpo["numbering_range_id"] = int(d.id_externo_rango)
+        cuerpo["operation_type"] = OPERACION_ESTANDAR
+        if d.observacion:
+            cuerpo["observation"] = d.observacion
+        cuerpo["send_email"] = d.enviar_email
+        cuerpo["payment_details"] = pagos
+        cuerpo["cash_rounding_amount"] = _dos_decimales(d.redondeo)
+        cuerpo["customer"] = cliente
+        cuerpo["items"] = items
         return cuerpo
 
     @staticmethod
@@ -252,6 +255,23 @@ class ProveedorFactus(ProveedorFE):
             except ValueError:
                 continue
         return None
+
+    @staticmethod
+    def _fecha_rango(texto: Optional[str]) -> Optional[date]:
+        """Fechas del rango de numeracion: `19-01-2019` (dd-mm-aaaa) o ISO."""
+        for formato in ("%d-%m-%Y", "%Y-%m-%d"):
+            try:
+                return datetime.strptime(texto or "", formato).date()
+            except ValueError:
+                continue
+        return None
+
+    @staticmethod
+    def _entero(valor: Any) -> Optional[int]:
+        try:
+            return int(valor) if valor is not None and str(valor).strip() != "" else None
+        except (TypeError, ValueError):
+            return None
 
     @staticmethod
     def _separar_numero(numero: Optional[str], prefijo: Optional[str]):
@@ -282,6 +302,10 @@ class ProveedorFactus(ProveedorFE):
             validada_en=self._fecha_validacion(data.get("validated_at") or data.get("validated")),
             errores=errores if isinstance(errores, dict) else ({"avisos": errores} if errores else {}),
             total=Decimal(str(totales["total"])) if totales.get("total") is not None else None,
+            resolucion_numero=str(rango["resolution_number"]) if rango.get("resolution_number") else None,
+            resolucion_fecha=self._fecha_rango(rango.get("start_date")),
+            resolucion_vigencia_hasta=self._fecha_rango(rango.get("end_date")),
+            rango_desde=self._entero(rango.get("from")), rango_hasta=self._entero(rango.get("to")),
             payload=payload or {}, respuesta=cuerpo if isinstance(cuerpo, dict) else {"cuerpo": cuerpo})
 
     # ------------------------------------------------------------------------- contrato
@@ -325,11 +349,11 @@ class ProveedorFactus(ProveedorFE):
             documento = str(r.get("document") or "")
             if "factura" not in documento.lower():
                 continue
-            fin = r.get("end_date")
             rangos.append(RangoProveedor(
                 id_externo=str(r.get("id")), documento=documento, prefijo=r.get("prefix"), desde=r.get("from"),
-                hasta=r.get("to"), actual=r.get("current"), resolucion=r.get("resolution_number"),
-                vigente_hasta=datetime.strptime(fin, "%Y-%m-%d").date() if fin else None,
+                hasta=r.get("to"), actual=r.get("current"),
+                resolucion=str(r["resolution_number"]) if r.get("resolution_number") else None,
+                vigente_desde=self._fecha_rango(r.get("start_date")), vigente_hasta=self._fecha_rango(r.get("end_date")),
                 vencido=bool(r.get("is_expired")), activo=bool(r.get("is_active"))))
         return rangos
 

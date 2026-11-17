@@ -83,6 +83,12 @@ class ResultadoEmision:
     validada_en: Optional[datetime] = None
     errores: Dict[str, Any] = field(default_factory=dict)   # advertencias/notificaciones DIAN (no implican rechazo)
     total: Optional[Decimal] = None        # total calculado por el proveedor
+    # Resolucion de numeracion con la que se valido (se imprime en la representacion grafica)
+    resolucion_numero: Optional[str] = None
+    resolucion_fecha: Optional[date] = None
+    resolucion_vigencia_hasta: Optional[date] = None
+    rango_desde: Optional[int] = None
+    rango_hasta: Optional[int] = None
     payload: Dict[str, Any] = field(default_factory=dict, repr=False)      # lo enviado
     respuesta: Dict[str, Any] = field(default_factory=dict, repr=False)    # lo recibido
 
@@ -99,6 +105,7 @@ class RangoProveedor:
     vigente_hasta: Optional[date]
     vencido: bool
     activo: bool
+    vigente_desde: Optional[date] = None   # fecha de la resolucion (inicio de la vigencia)
 
 
 @dataclass

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,6 +16,50 @@ class ProveedorFECombo(BaseModel):
     nombre: str
     url_sandbox: str = Field(alias="urlSandbox")
     url_produccion: str = Field(alias="urlProduccion")
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+
+class RangoProveedorRespuesta(BaseModel):
+    """Un rango de numeracion de factura del proveedor, para enlazarlo con una resolucion de Nekoor."""
+    id_externo: str = Field(alias="idExterno")
+    documento: str
+    prefijo: Optional[str] = None
+    desde: Optional[int] = None
+    hasta: Optional[int] = None
+    actual: Optional[int] = None                   # siguiente numero que asignara el proveedor
+    resolucion: Optional[str] = None
+    vigente_desde: Optional[date] = Field(None, alias="vigenteDesde")
+    vigente_hasta: Optional[date] = Field(None, alias="vigenteHasta")
+    vencido: bool = False
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+
+class RangosProveedorRespuesta(BaseModel):
+    """`configurado` = la empresa ya tiene proveedor y credenciales. Si no se pudo consultar al proveedor la lista
+    viene vacia y `mensaje` dice por que (no es un error HTTP: la pantalla sigue funcionando con digitacion manual)."""
+    configurado: bool
+    rangos: List[RangoProveedorRespuesta] = []
+    mensaje: Optional[str] = None
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class EventoFE(BaseModel):
+    """Un hecho de la historia de una factura electronica."""
+    id: int
+    fecha: datetime
+    tipo: str
+    estado: Optional[str] = None
+    codigo_error: Optional[str] = Field(None, alias="codigoError")
+    mensaje: Optional[str] = None
+    origen: Optional[str] = None
+    intento: Optional[int] = None
+    duracion_ms: Optional[int] = Field(None, alias="duracionMs")
+    http_estado: Optional[int] = Field(None, alias="httpEstado")
+    usuario: Optional[str] = None
+    detalle: Optional[dict] = None
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 

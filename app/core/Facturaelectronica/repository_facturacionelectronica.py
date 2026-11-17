@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.cifrado import cifrar_json, descifrar_json
@@ -24,6 +24,46 @@ def get_conf(db: Session, id_emp: int) -> Optional[models.FacturacionElectronica
         .options(joinedload(models.FacturacionElectronicaConf.proveedor))\
         .filter(models.FacturacionElectronicaConf.id_emp == id_emp)\
         .first()
+
+
+# Una factura que quiza la DIAN ya acepto no se edita: ni la enviada/validada, ni la pendiente de confirmar
+# (su envio pudo haberse perdido pero haber llegado). Lo que fallo y nunca se acepto (datos incompletos,
+# rechazo, reintento transitorio) si se corrige editando la venta.
+CODIGOS_PENDIENTE_DE_CONFIRMAR = ("INCIERTO", "EN_DIAN", "REQUIERE_REVISION")
+
+
+def motivo_no_editable(estado: Optional[str], codigo_error: Optional[str]) -> Optional[str]:
+    """None si la venta se puede editar; si no, el motivo en lenguaje del usuario."""
+    if estado in ("ENVIANDO", "VALIDADA"):
+        return ("La factura electrónica ya fue enviada (o se está enviando): no se puede editar. "
+                "Corrígela con una nota crédito.")
+    if estado == "PENDIENTE" and codigo_error in CODIGOS_PENDIENTE_DE_CONFIRMAR:
+        return ("La factura electrónica está pendiente de confirmar con la DIAN y podría estar ya aceptada: "
+                "no se puede editar hasta que se confirme su estado.")
+    return None
+
+
+def registrar_evento(db: Session, id_emp: int, id_trans: int, id_factura_e: int, tipo: str, *, estado: Optional[str] = None,
+                     codigo: Optional[str] = None, mensaje: Optional[str] = None, origen: Optional[str] = None,
+                     intento: Optional[int] = None, duracion_ms: Optional[int] = None, http_estado: Optional[int] = None,
+                     usuario: Optional[str] = None, detalle: Optional[Dict[str, Any]] = None) -> None:
+    """Agrega un hecho a la historia de la factura electronica. NO hace commit: va en la misma transaccion que el cambio
+    de estado que describe, de modo que o quedan los dos o ninguno."""
+    db.add(models.FacturaElectronicaEvento(
+        id_emp=id_emp, id_trans=id_trans, id_factura_e=id_factura_e, tipo=tipo, estado=estado, codigo_error=codigo,
+        mensaje=(mensaje or None) and mensaje[:2000], origen=origen, intento=intento, duracion_ms=duracion_ms,
+        http_estado=http_estado, usuario=(usuario or None) and usuario[:50], detalle=detalle))
+
+
+def get_cola(db: Session, id_emp: int, id_trans: int) -> Optional[models.FacturaElectronica]:
+    return db.query(models.FacturaElectronica).filter(
+        models.FacturaElectronica.id_emp == id_emp, models.FacturaElectronica.id_trans == id_trans).first()
+
+
+def get_eventos(db: Session, id_emp: int, id_trans: int, limite: int = 500) -> List[models.FacturaElectronicaEvento]:
+    return (db.query(models.FacturaElectronicaEvento)
+            .filter(models.FacturaElectronicaEvento.id_emp == id_emp, models.FacturaElectronicaEvento.id_trans == id_trans)
+            .order_by(models.FacturaElectronicaEvento.fecha, models.FacturaElectronicaEvento.id).limit(limite).all())
 
 
 def proveedor_asigna_numero(db: Session, id_emp: int, clase: str) -> bool:
@@ -62,9 +102,11 @@ def encolar_factura(db: Session, id_emp: int, id_trans: int, codigo_unico: Optio
     fila = models.FacturaElectronica(
         id_emp=id_emp, id_trans=id_trans, id_proveedor=conf.id_proveedor,
         reference_code=referencia_de(id_emp, id_trans, codigo_unico), estado="PENDIENTE",
-        proximo_intento=datetime.utcnow() + timedelta(seconds=RETRASO_PRIMER_INTENTO_SEG))
+        proximo_intento=func.now() + timedelta(seconds=RETRASO_PRIMER_INTENTO_SEG))
     db.add(fila)
     db.flush()
+    registrar_evento(db, id_emp, id_trans, fila.id, "CREADA", estado="PENDIENTE", origen="VENTA",
+                     mensaje="La venta se registró y la factura electrónica quedó en cola.")
     return fila
 
 
@@ -153,3 +195,36 @@ def upsert_conf(db: Session, id_emp: int, obj: schemas.ConfFEGuardar) -> models.
     db.commit()
     db.refresh(existente)
     return existente
+
+
+def reencolar(db: Session, id_emp: int, id_trans: int, usuario: Optional[str] = None) -> models.FacturaElectronica:
+    """Pide un reintento de la factura electronica de una venta (boton «Reenviar» del monitor). La deja PENDIENTE para
+    enviarse ya. No hace commit.
+
+    - Se puede desde ERROR_DATOS, RECHAZADA o PENDIENTE (reintentar sin esperar el tiempo de espera). No desde ENVIANDO
+      (ya esta saliendo) ni VALIDADA (ya esta aceptada: se corrige con una nota credito).
+    - ERROR_DATOS y RECHAZADA empiezan de cero (el dato se corrigio en la venta o en un maestro). Una pendiente conserva
+      su codigo: si era INCIERTO / EN_DIAN se CONSULTA al proveedor antes de reenviar (nunca duplica)."""
+    from fastapi import HTTPException
+
+    fila = db.query(models.FacturaElectronica).filter(
+        models.FacturaElectronica.id_emp == id_emp, models.FacturaElectronica.id_trans == id_trans
+    ).with_for_update().first()
+    if fila is None:
+        raise HTTPException(status_code=404, detail="Esta venta no tiene factura electrónica.")
+    if fila.estado == "VALIDADA":
+        raise HTTPException(status_code=400, detail="La factura ya fue aceptada por la DIAN: no se reenvía. "
+                                                    "Si hay un error, se corrige con una nota crédito.")
+    if fila.estado == "ENVIANDO":
+        raise HTTPException(status_code=400, detail="La factura se está enviando en este momento. Espera unos segundos.")
+    estado_anterior, codigo_anterior = fila.estado, fila.codigo_error
+    if fila.estado in ("ERROR_DATOS", "RECHAZADA"):
+        fila.intentos, fila.codigo_error, fila.ultimo_error = 0, None, None
+    fila.estado = "PENDIENTE"
+    fila.proximo_intento = func.now()
+    fila.fecha_mod = func.now()
+    db.flush()
+    registrar_evento(db, id_emp, id_trans, fila.id, "REENVIO", estado="PENDIENTE", codigo=fila.codigo_error, origen="MONITOR",
+                     usuario=usuario, mensaje="Reenvío pedido desde el monitor.",
+                     detalle={"estado_anterior": estado_anterior, "codigo_anterior": codigo_anterior})
+    return fila

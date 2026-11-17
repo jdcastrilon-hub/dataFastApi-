@@ -3,7 +3,7 @@ paquete agotado) y trabajar sin conexion. El modo se elige con `ProveedorFalso.m
 import itertools
 import time
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Dict, List, Optional
 
@@ -61,7 +61,10 @@ class ProveedorFalso(ProveedorFE):
             validada=True, referencia=documento.referencia, prefijo=self.prefijo, numero=numero,
             numero_texto=f"{self.prefijo}{numero}", cufe=f"cufe-prueba-{documento.referencia}",
             qr_url="https://prueba.invalid/qr", public_url="https://prueba.invalid/factura",
-            validada_en=datetime.utcnow(), total=documento.total, payload={"referencia": documento.referencia})
+            validada_en=datetime.utcnow(), total=documento.total,
+            resolucion_numero="18760000001", resolucion_fecha=date(2019, 1, 19),
+            resolucion_vigencia_hasta=date(2030, 1, 19), rango_desde=990000000, rango_hasta=995000000,
+            payload={"referencia": documento.referencia})
         self._emitidas[documento.referencia] = resultado
         return resultado
 

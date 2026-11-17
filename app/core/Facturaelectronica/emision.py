@@ -63,6 +63,7 @@ class _Tarea:
     reference_code: str
     codigo_error: Optional[str]
     intentos: int
+    origen: str = "WORKER"                        # quien lo envia: WORKER, POS, DIRECTA, MONITOR (solo para la historia)
 
 
 @dataclass
@@ -75,6 +76,9 @@ class _Desenlace:
     payload: Dict[str, Any] = field(default_factory=dict)
     respuesta: Optional[Any] = None
     total_nekoor: Optional[Decimal] = None
+    http: Optional[int] = None                    # estado HTTP de la respuesta del proveedor, si hubo
+    via: Optional[str] = None                     # "RECONCILIADA": el proveedor ya la tenia, se registro sin reenviar
+    duracion_ms: Optional[int] = None
 
 
 # ----------------------------------------------------------------------------- 1. reclamar
@@ -94,12 +98,15 @@ def _marcar_enviando(s: Session, filas: List[FacturaElectronica]) -> List[_Tarea
     return tareas
 
 
-def _reclamar_una(id_emp: int, id_trans: int) -> Optional[_Tarea]:
+def _reclamar_una(id_emp: int, id_trans: int, origen: str = "DIRECTA") -> Optional[_Tarea]:
     with SessionLocal() as s:
         fila = s.query(FacturaElectronica).filter(
             FacturaElectronica.id_emp == id_emp, FacturaElectronica.id_trans == id_trans,
             FacturaElectronica.estado == "PENDIENTE").with_for_update(skip_locked=True).first()
-        return _marcar_enviando(s, [fila])[0] if fila else None
+        tarea = _marcar_enviando(s, [fila])[0] if fila else None
+        if tarea is not None:
+            tarea.origen = origen
+        return tarea
 
 
 def _reclamar_lote(lote: int) -> List[_Tarea]:
@@ -116,13 +123,20 @@ def _reclamar_lote(lote: int) -> List[_Tarea]:
 
 def _recuperar_enviando() -> int:
     """Filas que se quedaron en ENVIANDO (el proceso murio a mitad del envio): vuelven a PENDIENTE como
-    INCIERTO, asi que antes de reenviar se consulta al proveedor."""
+    INCIERTO, asi que antes de reenviar se consulta al proveedor. Cada una deja constancia en su historia."""
     with SessionLocal() as s:
         n = s.execute(text(f"""
-            UPDATE t_facturaelectronica
-            SET estado = 'PENDIENTE', codigo_error = 'INCIERTO', enviando_desde = NULL,
-                proximo_intento = now(), fecha_mod = now()
-            WHERE estado = 'ENVIANDO' AND enviando_desde < now() - interval '{RECUPERAR_ENVIANDO_MIN} minutes'
+            WITH r AS (
+                UPDATE t_facturaelectronica
+                SET estado = 'PENDIENTE', codigo_error = 'INCIERTO', enviando_desde = NULL,
+                    proximo_intento = now(), fecha_mod = now()
+                WHERE estado = 'ENVIANDO' AND enviando_desde < now() - interval '{RECUPERAR_ENVIANDO_MIN} minutes'
+                RETURNING id, id_emp, id_trans, intentos
+            )
+            INSERT INTO t_fe_evento (id_emp, id_trans, id_factura_e, tipo, estado, codigo_error, origen, intento, mensaje)
+            SELECT id_emp, id_trans, id, 'RECUPERADA', 'PENDIENTE', 'INCIERTO', 'WORKER', intentos,
+                   'Quedó enviándose más de {RECUPERAR_ENVIANDO_MIN} minutos (el envío se interrumpió): se consultará al proveedor antes de reenviar.'
+            FROM r
         """)).rowcount
         s.commit()
     if n:
@@ -155,7 +169,7 @@ def _trabajar(tarea: _Tarea, timeout_lectura: Optional[float]) -> _Desenlace:
             existente = adaptador.consultar_por_referencia(cx, documento.referencia)
             if existente is not None:
                 if existente.validada:
-                    return _Desenlace("VALIDADA", exito=existente, **base)
+                    return _Desenlace("VALIDADA", exito=existente, via="RECONCILIADA", **base)
                 return _en_dian(**base)
         resultado = adaptador.emitir(cx, documento, timeout_lectura)
         if not resultado.validada:
@@ -169,20 +183,20 @@ def _trabajar(tarea: _Tarea, timeout_lectura: Optional[float]) -> _Desenlace:
         except ErrorProveedor:
             existente = None
         if existente is not None and existente.validada:
-            return _Desenlace("VALIDADA", exito=existente, **base)
-        return _en_dian(e.detalle, respuesta=e.cuerpo, **base)
+            return _Desenlace("VALIDADA", exito=existente, via="RECONCILIADA", **base)
+        return _en_dian(e.detalle, respuesta=e.cuerpo, http=e.estado_http, **base)
     except ErrorDatos as e:
-        return _Desenlace("RECHAZADA", "DATOS", e.detalle, respuesta=e.cuerpo, **base)
+        return _Desenlace("RECHAZADA", "DATOS", e.detalle, respuesta=e.cuerpo, http=e.estado_http, **base)
     except ErrorCredenciales as e:
-        return _Desenlace("PENDIENTE", "CREDENCIALES", e.detalle, ESPERA_CREDENCIALES_SEG, respuesta=e.cuerpo, **base)
+        return _Desenlace("PENDIENTE", "CREDENCIALES", e.detalle, ESPERA_CREDENCIALES_SEG, respuesta=e.cuerpo, http=e.estado_http, **base)
     except ErrorPaquete as e:
-        return _Desenlace("PENDIENTE", "PAQUETE_AGOTADO", e.detalle, ESPERA_PAQUETE_SEG, respuesta=e.cuerpo, **base)
+        return _Desenlace("PENDIENTE", "PAQUETE_AGOTADO", e.detalle, ESPERA_PAQUETE_SEG, respuesta=e.cuerpo, http=e.estado_http, **base)
     except ErrorTransitorio as e:
         espera = max(_backoff(tarea.intentos), e.reintentar_en_seg or 0)
         return _Desenlace("PENDIENTE", "INCIERTO" if e.incierto else "TRANSITORIO", e.detalle, espera,
-                          respuesta=e.cuerpo, **base)
+                          respuesta=e.cuerpo, http=e.estado_http, **base)
     except ErrorProveedor as e:
-        return _Desenlace("PENDIENTE", "PROVEEDOR", e.detalle, _backoff(tarea.intentos), respuesta=e.cuerpo, **base)
+        return _Desenlace("PENDIENTE", "PROVEEDOR", e.detalle, _backoff(tarea.intentos), respuesta=e.cuerpo, http=e.estado_http, **base)
 
 
 # ------------------------------------------------------------------------------ 3. guardar
@@ -193,6 +207,7 @@ def _guardar(tarea: _Tarea, d: _Desenlace) -> None:
             # Otro proceso la recupero o la cambio mientras esperabamos: no se pisa su decision
             log.warning("La fila %s ya no estaba ENVIANDO al guardar el resultado; se descarta", tarea.id)
             return
+        espera: Optional[int] = None          # segundos hasta el proximo intento (solo si queda pendiente)
         if d.payload:
             fila.payload = d.payload
         if d.respuesta is not None:
@@ -207,6 +222,9 @@ def _guardar(tarea: _Tarea, d: _Desenlace) -> None:
             fila.prefijo_fiscal, fila.numero_fiscal = r.prefijo, r.numero
             fila.cufe, fila.qr_url, fila.public_url = r.cufe, r.qr_url, r.public_url
             fila.validada_en = r.validada_en
+            fila.resolucion_numero, fila.resolucion_fecha = r.resolucion_numero, r.resolucion_fecha
+            fila.resolucion_vigencia_hasta = r.resolucion_vigencia_hasta
+            fila.rango_desde, fila.rango_hasta = r.rango_desde, r.rango_hasta
             fila.errores_dian = r.errores or None
             fila.respuesta = r.respuesta or fila.respuesta
             if r.total is not None:
@@ -238,17 +256,32 @@ def _guardar(tarea: _Tarea, d: _Desenlace) -> None:
                     fila.codigo_error, espera = "REQUIERE_REVISION", ESPERA_MAX_SEG
             if d.estado == "PENDIENTE":
                 fila.proximo_intento = func.now() + timedelta(seconds=espera or _backoff(tarea.intentos))
+        detalle: Dict[str, Any] = {}
+        if d.via:
+            detalle["reconciliada"] = True
+        if d.estado == "VALIDADA" and d.exito is not None:
+            detalle["numero"] = d.exito.numero_texto
+            if fila.diferencia_total is not None:
+                detalle["diferencia_total"] = float(fila.diferencia_total)
+        elif d.estado == "PENDIENTE" and fila.proximo_intento is not None:
+            detalle["espera_seg"] = espera or _backoff(tarea.intentos)
+        repo.registrar_evento(
+            s, tarea.id_emp, tarea.id_trans, tarea.id, "INTENTO", estado=fila.estado, codigo=fila.codigo_error,
+            mensaje=fila.ultimo_error or (f"Validada por la DIAN: {d.exito.numero_texto}" if d.estado == "VALIDADA" and d.exito else None),
+            origen=tarea.origen, intento=tarea.intentos, duracion_ms=d.duracion_ms, http_estado=d.http, detalle=detalle or None)
         s.commit()
     log.info("factura electronica %s (%s) -> %s%s", tarea.reference_code, tarea.id, d.estado,
              f" [{d.codigo}]" if d.codigo else "")
 
 
 def _procesar(tarea: _Tarea, timeout_lectura: Optional[float] = None) -> None:
+    inicio = time.monotonic()
     try:
         desenlace = _trabajar(tarea, timeout_lectura)
     except Exception as e:  # un error nuestro no puede dejar la fila atascada en ENVIANDO
         log.exception("Error inesperado enviando la factura electronica %s", tarea.reference_code)
         desenlace = _Desenlace("PENDIENTE", "ERROR_INTERNO", f"{type(e).__name__}: {e}"[:500], _backoff(tarea.intentos))
+    desenlace.duracion_ms = int((time.monotonic() - inicio) * 1000)
     _guardar(tarea, desenlace)
 
 
@@ -264,6 +297,16 @@ def resumen(db: Session, id_emp: int, id_trans: int) -> Optional[Dict[str, Any]]
         "referencia": fila.reference_code, "prefijo": fila.prefijo_fiscal, "numero": fila.numero_fiscal,
         "numeroTexto": f"{fila.prefijo_fiscal or ''}{fila.numero_fiscal}" if fila.numero_fiscal is not None else None,
         "cufe": fila.cufe, "qrUrl": fila.qr_url, "publicUrl": fila.public_url,
+        "motivoNoEditable": (motivo := repo.motivo_no_editable(fila.estado, fila.codigo_error)),
+        "editable": motivo is None,
+        # Para la representacion grafica (tirilla / carta): cuando se valido y con que resolucion
+        "validadaEn": fila.validada_en.isoformat() if fila.validada_en else None,
+        "resolucion": {
+            "numero": fila.resolucion_numero,
+            "fecha": fila.resolucion_fecha.isoformat() if fila.resolucion_fecha else None,
+            "vigenciaHasta": fila.resolucion_vigencia_hasta.isoformat() if fila.resolucion_vigencia_hasta else None,
+            "prefijo": fila.prefijo_fiscal, "desde": fila.rango_desde, "hasta": fila.rango_hasta,
+        } if fila.resolucion_numero else None,
     }
 
 
@@ -277,7 +320,7 @@ def intentar_ahora(id_emp: int, id_trans: int, origen: str = "directa") -> Optio
             with SessionLocal() as s:
                 conf = repo.get_conf(s, id_emp)
                 timeout = float(conf.timeout_pos_seg) if conf else None
-        tarea = _reclamar_una(id_emp, id_trans)
+        tarea = _reclamar_una(id_emp, id_trans, {"pos": "POS", "monitor": "MONITOR"}.get(origen, "DIRECTA"))
         if tarea is not None:
             _procesar(tarea, timeout or TIMEOUT_DIRECTA_SEG)
         with SessionLocal() as s:
