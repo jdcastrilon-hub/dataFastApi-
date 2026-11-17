@@ -18,6 +18,8 @@ class MCaja(Base):
     id_bodega = Column(Integer, primary_key=False, nullable=False)
     id_estado = Column(Integer, primary_key=False, nullable=False)
     documento = Column(String(10), nullable=False)
+    # Cuenta contable de esta caja (FK compuesta (id_emp, id) -> m_cuentacontable en la BD). Opcional.
+    id_cuenta = Column(Integer, nullable=True)
     # Solo aplica cuando cajapos=true - maximo de horas que un turno puede quedar
     # abierto antes de considerarse vencido (ver TAbrirTurno.fecha_apertura /
     # repository_turno.validar_turnoxusuario). Nullable: sin limite si no se define.

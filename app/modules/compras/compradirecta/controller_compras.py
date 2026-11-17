@@ -7,6 +7,7 @@ from app.database import get_db
 from . import repository_compras, schema_compras
 from app.modules.core.usuarios import model_usuario
 from app.core.auth import security
+from app.modules.stock.bodegas import repository_bodega
 from app.core.auth.permisos import verificar_permiso
 from app.core.configuracion.validador import requerir_configurado
 from app.modules.compras.confcompras import repository_confcompras
@@ -25,10 +26,12 @@ router = APIRouter(
 # propio costo - el frontend ya valida esto mismo (feedback inmediato), esto es la
 # defensa del lado del servidor para que un request directo no se salte la regla.
 #
-# Ademas, el % de utilidad que deja ese precio sobre el costo CON IVA (misma base
-# que el markup de la grilla) no puede ser menor a la utilidad general de la
-# empresa (m_confcompras.porc_utilidad_general); sin utilidad general
-# configurada no se exige minimo. Tolerancia de 1 centavo por redondeo del precio.
+# Ademas, el MARGEN que deja ese precio sobre el costo CON IVA (misma base que la
+# utilidad de la grilla) no puede ser menor a la utilidad general de la empresa
+# (m_confcompras.porc_utilidad_general); sin utilidad general configurada no se
+# exige minimo. La utilidad en Nekoor siempre es margen sobre el precio:
+#   margen = (precio - costo) / precio  ->  precio_minimo = costo / (1 - minimo/100)
+# Tolerancia de 1 centavo por redondeo del precio.
 def _validar_y_ajustar_precio_venta(compra: schema_compras.CompraCreate, conf, db: Session) -> None:
     usar_precio_venta = bool(conf and conf.act_precio_compra)
     utilidad_minima = conf.porc_utilidad_general if conf else None
@@ -43,16 +46,16 @@ def _validar_y_ajustar_precio_venta(compra: schema_compras.CompraCreate, conf, d
                     status_code=400,
                     detail=f"El precio de venta de '{det.ref_compras}' no puede ser menor al costo (${det.costo_unit})."
                 )
-            if utilidad_minima is not None and det.costo_unit > 0:
+            if utilidad_minima is not None and utilidad_minima < 100 and det.costo_unit > 0:
                 if det.id_tasaimp1 not in tasas:
                     tasas[det.id_tasaimp1] = db.execute(
                         text("SELECT porc_tasa FROM m_impuesto WHERE id = :id AND id_emp = :id_emp"),
                         {"id": det.id_tasaimp1, "id_emp": compra.id_emp}
                     ).scalar() or Decimal("0")
                 costo_con_iva = det.costo_unit * (1 + tasas[det.id_tasaimp1] / 100)
-                precio_minimo = costo_con_iva * (1 + utilidad_minima / 100)
+                precio_minimo = costo_con_iva / (1 - utilidad_minima / 100)
                 if det.imp_precio_vta < precio_minimo - Decimal("0.01"):
-                    utilidad_actual = ((det.imp_precio_vta / costo_con_iva) - 1) * 100
+                    utilidad_actual = (1 - costo_con_iva / det.imp_precio_vta) * 100
                     raise HTTPException(
                         status_code=400,
                         detail=(f"La utilidad de '{det.ref_compras}' ({utilidad_actual:.2f}%) es menor a la "
@@ -143,5 +146,6 @@ def eliminar_compra(id_trans: int, db: Session = Depends(get_db), contexto: secu
     return None
 
 @router.get("/stock-masivo", response_model=List[schema_compras.CompraActualizacionDatos])
-def get_stock_masivo(cadena: str, id_bodega: int, id_estado: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def get_stock_masivo(cadena: str, id_bodega: int, id_estado: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    repository_bodega.validar_bodega_de_empresa(db, id_bodega, contexto.id_emp)
     return repository_compras.consultar_stock_lote(db, cadena, id_bodega, id_estado)

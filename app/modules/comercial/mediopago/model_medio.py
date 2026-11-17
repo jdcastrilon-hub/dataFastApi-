@@ -19,6 +19,8 @@ class MedioPago(Base):
     # el contador por empresa: no se siembra. La FK compuesta con la columna generada
     # tipo_dian vive solo en la BD.
     cod_dian = Column(String(10), nullable=True)
+    # Cuenta contable para medios SIN caja ni banco (credito, tarjeta por cobrar...): FK compuesta en la BD. Opcional.
+    id_cuenta = Column(Integer, nullable=True)
     fecha_mod = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     logs = Column(JSON, nullable=True)
 

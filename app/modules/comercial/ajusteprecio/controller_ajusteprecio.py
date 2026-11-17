@@ -11,9 +11,10 @@ router = APIRouter(
 
 
 @router.post("/save")
-def save(ajuste: schema_ajusteprecio.AjustePrecioBase, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def save(ajuste: schema_ajusteprecio.AjustePrecioBase, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Crea un ajuste de precio manual. No se atrapa la excepcion aqui a
     proposito: los errores de integridad los resuelve el manejador global."""
+    ajuste.id_emp = contexto.id_emp  # la empresa sale del token, no del body
     repository_ajusteprecio.create_ajuste(db=db, obj=ajuste)
     return {
         "status": "success",

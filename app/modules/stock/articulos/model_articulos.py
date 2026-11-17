@@ -32,8 +32,9 @@ class Articulo(Base):
     stock_max = Column(Integer, nullable=True)
 
     # Configuración Comercial y Contable
-    grupo_contable = Column(String(20), nullable=False)
-    cta_inventario = Column(String(15), nullable=True)
+    # Perfil contable del articulo (cuentas por rol: inventario, ingreso, costo...). Opcional.
+    # FK compuesta (id_emp, id_grupocontable) -> m_grupocontable en la BD.
+    id_grupocontable = Column(Integer, nullable=True)
 
     # Auditoría
     fecha_mod = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)

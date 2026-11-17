@@ -1,3 +1,4 @@
+from app.modules.contabilidad.common import validar_cuenta_imputable
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session, joinedload
 from . import modal_impuesto
@@ -40,8 +41,16 @@ def get_impuesto(db: Session, id_impuesto: int):
         .options(joinedload(modal_impuesto.Impuesto.tipo_impuesto))\
         .filter(modal_impuesto.Impuesto.id == id_impuesto).first()
 
+def _validar_cuentas(db: Session, obj) -> None:
+    for campo, etiqueta in (
+            ('id_cuenta_vta', 'La cuenta de IVA en ventas'), ('id_cuenta_cmp', 'La cuenta de IVA en compras'),
+            ('id_cuenta_dev_vta', 'La cuenta de devolucion en ventas'), ('id_cuenta_dev_cmp', 'La cuenta de devolucion en compras')):
+        validar_cuenta_imputable(db, obj.id_emp, getattr(obj, campo), etiqueta)
+
+
 # Crear un impuesto
 def create_impuesto(db: Session, obj):
+    _validar_cuentas(db, obj)
     data = obj.model_dump()
     data["logs"] = _limitar_logs(data.get("logs"))
     data["tasa_impu"] = _obtener_tasa_impu(db, data["id_emp"], data.get("tasa_impu"))
@@ -54,6 +63,7 @@ def create_impuesto(db: Session, obj):
 
 # Actualizar impuesto
 def update_impuesto(db: Session, id_impuesto: int, obj):
+    _validar_cuentas(db, obj)
     db_query = db.query(modal_impuesto.Impuesto).filter(modal_impuesto.Impuesto.id == id_impuesto)
     db_impuesto = db_query.first()
 

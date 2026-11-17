@@ -17,10 +17,20 @@ from app.modules.stock.ajusteStock.controller_ajusteStock import router as ajust
 from app.modules.stock.estados.controller_estado import router as estados
 from app.modules.stock.trasladostock.controller_trasladoStock import router as traslado
 from app.modules.stock.cargastock.controller_cargastock import router as cargastock
+from app.modules.stock.confstock.controller_confstock import router as confstock
+from app.modules.stock.inventariofisico.controller_inventariofisico import router as inventariofisico
+from app.modules.stock.inventariofisico.controller_conteo import router as cargaresultado
 from app.modules.stock.tiposervicio.controller_servicios import router as tiposervicio
 from app.modules.stock.monitorstock.controller_monitor import router as monitorstock
 from app.modules.core.empresas.controller_empresa import router as empresas
 from app.modules.core.negocios.controller_negocio import router as negocios
+from app.modules.contabilidad.confcontable.controller_confcontable import router as confcontable
+from app.modules.contabilidad.auxiliares.controller_auxiliar import router as auxiliarescontables
+from app.modules.contabilidad.rubros.controller_rubro import router as rubroscontables
+from app.modules.contabilidad.cuentas.controller_cuenta import router as cuentascontables
+from app.modules.contabilidad.centroscosto.controller_centrocosto import router as centroscosto
+from app.modules.contabilidad.tiposcomprobante.controller_tipocomprobante import router as tiposcomprobante
+from app.modules.contabilidad.gruposcontables.controller_grupocontable import router as gruposcontables
 from app.modules.core.ciudades.controller_ciudades import router as ciudad
 from app.modules.core.menus.controller_menu import router as menus
 from app.modules.core.usuarios.controller_usuario import router as usuarios
@@ -50,6 +60,7 @@ from app.modules.comercial.movimientocaja.controller_movcaja import router as mo
 from app.modules.comercial.documentos.controller_docum import router as documventas
 from app.modules.comercial.resoluciones.controller_resolucion import router as resoluciones
 from app.core.Facturaelectronica.controller_facturacionelectronica import router as facturacionelectronica
+from app.core.Facturaelectronica.controller_monitorfe import router as monitorfe
 from app.modules.comercial.monitoroperaciones.controller_monitor import router as monitoroperaciones
 from app.modules.tesoreria.conceptos.controller_conceptos import router as conceptos
 from app.modules.tesoreria.catalogos.bancos.controller_banco import router as bancos
@@ -62,6 +73,7 @@ from app.modules.prestamos.confprestamo.controller_confprestamo import router as
 from app.modules.prestamos.contratos.controller_prestamo import router as prestamos
 from app.modules.prestamos.monitor.controller_monitor import router as monitorprestamos
 from app.modules.comercial.confcomercial.controller_confcomercial import router as confcomercial
+from app.modules.comercial.confimpresion.controller_confimpresion import router as confimpresion
 from app.modules.core.dian.controller_dian import router as dian
 from app.modules.comercial.devolucionventas.controller_devolucionventa import router as devolucionventas
 from app.modules.comercial.motivosdevolucionventa.controller_motivodevolucionventa import router as motivosdevolucionventa
@@ -134,6 +146,9 @@ app.include_router(provedor)
 app.include_router(compra)
 app.include_router(traslado)
 app.include_router(cargastock)
+app.include_router(confstock)
+app.include_router(inventariofisico)
+app.include_router(cargaresultado)
 app.include_router(monitorcompras)
 app.include_router(tiposervicio)
 app.include_router(monitorstock)
@@ -153,6 +168,7 @@ app.include_router(movimientocaja)
 app.include_router(documventas)
 app.include_router(resoluciones)
 app.include_router(facturacionelectronica)
+app.include_router(monitorfe)
 app.include_router(monitoroperaciones)
 app.include_router(conceptos)
 app.include_router(bancos)
@@ -164,12 +180,20 @@ app.include_router(moneda)
 app.include_router(prestamos)
 app.include_router(monitorprestamos)
 app.include_router(confcomercial)
+app.include_router(confimpresion)
 app.include_router(dian)
 app.include_router(confcompras)
 app.include_router(categoriasxutilidad)
 app.include_router(devolucionventas)
 app.include_router(motivosdevolucionventa)
 app.include_router(numeradores)
+app.include_router(confcontable)
+app.include_router(auxiliarescontables)
+app.include_router(rubroscontables)
+app.include_router(cuentascontables)
+app.include_router(centroscosto)
+app.include_router(tiposcomprobante)
+app.include_router(gruposcontables)
 app.include_router(menus)
 app.include_router(usuarios)
 app.include_router(roles)

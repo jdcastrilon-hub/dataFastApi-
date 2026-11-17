@@ -15,22 +15,21 @@ router = APIRouter(
 def list_movcajas_paginacion(
     page: int = Query(0, ge=0),
     size: int = Query(10, ge=1),
-    idempresa: int = 1,
     texto: str = Query(None),
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    return repository_movcaja.get_movcajas_paginated(db, page, size, idempresa, texto)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    return repository_movcaja.get_movcajas_paginated(db, page, size, contexto.id_emp, texto)
 
 
 @router.get("/search", response_model=schema_movcaja.MovCajaBase)
 def obtener_movcaja(
     id: int,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Busca un movimiento de caja especifico x ID. No hay edicion/borrado para
     este modulo (registro contable, solo crear y consultar)."""
     bd_mov = repository_movcaja.get_movcaja_by_id(db, id=id)
-    if bd_mov is None:
+    if bd_mov is None or not repository_movcaja.turno_es_de_empresa(db, bd_mov.id_turno, contexto.id_emp):
         raise HTTPException(status_code=404, detail="Movimiento no encontrado")
     return bd_mov
 
@@ -39,9 +38,12 @@ def obtener_movcaja(
 def crear_movcaja(
     mov: schema_movcaja.MovCajaCreate,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Crea un movimiento de caja (ingreso/gasto manual) - impacta el cuadre del
     turno via sp_comercial_movcaja (inserta en td_abrirturno como Efectivo)."""
+    # El turno al que se asocia el movimiento debe ser de la empresa activa.
+    if not repository_movcaja.turno_es_de_empresa(db, mov.id_turno, contexto.id_emp):
+        raise HTTPException(status_code=404, detail="Turno no encontrado")
     bd_mov = repository_movcaja.create_movcaja(db=db, obj=mov)
     return {
         "status": "success",

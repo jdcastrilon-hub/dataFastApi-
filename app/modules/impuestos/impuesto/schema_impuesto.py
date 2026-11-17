@@ -56,8 +56,11 @@ class ImpuestoCreate(BaseModel):
     es_excluido: bool = Field(False, alias="excluido")
     porc_tasa: Decimal = Field(alias="porcentaje")
     imp_minimo: Decimal = Field(alias="impMinimo")
-    cuenta_vta: str = Field(alias="cuentaVenta", max_length=15)
-    cuenta_cmp: str = Field(alias="cuentaCompra", max_length=15)
+    id_cuenta_vta: Optional[int] = Field(None, alias="idCuentaVenta")
+    id_cuenta_cmp: Optional[int] = Field(None, alias="idCuentaCompra")
+    id_cuenta_dev_vta: Optional[int] = Field(None, alias="idCuentaDevVenta")
+    id_cuenta_dev_cmp: Optional[int] = Field(None, alias="idCuentaDevCompra")
+    concepto_retencion: Optional[str] = Field(None, alias="conceptoRetencion", max_length=30)
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
     logs: List[LogEntry]
 

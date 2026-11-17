@@ -29,10 +29,10 @@ def list_unidades_paginacion(
     return repository_unidad.get_unidades_paginated(db, page, size, contexto.id_emp, texto)
 
 @router.get("/search", response_model=schema_unidad.UnidadResponse)
-def obtener_unidad(unidad_id: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def obtener_unidad(unidad_id: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Busca una unidad específica x ID."""
     db_unidad = repository_unidad.get_unidad(db, unidad_id=unidad_id)
-    if db_unidad is None:
+    if db_unidad is None or db_unidad.id_emp != contexto.id_emp:
         raise HTTPException(status_code=404, detail="Unidad no encontrada")
     return db_unidad
 

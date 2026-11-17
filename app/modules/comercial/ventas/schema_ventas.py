@@ -24,6 +24,8 @@ class VentaBase(BaseModel):
     # Codigo emitido por GET /comercial/ventas/nuevo-codigo al abrir la pantalla. Opcional aqui
     # porque las ventas historicas no lo tienen; create_venta lo exige al crear.
     codigo_unico: Optional[int] = Field(None, alias="codigoUnico")
+    # Solo lectura: estado de la factura electronica (lo llena GET /search). El cliente no lo envia.
+    factura_electronica: Optional[dict] = Field(None, alias="facturaElectronica")
     # None = numero fiscal pendiente (lo asigna el proveedor de facturacion electronica al validar)
     nro_docum: Optional[int] = Field(None, alias="nroDocum")
     serie_docum: Optional[str] = Field(None, alias="serie", max_length=8)
@@ -139,6 +141,68 @@ class DetallePago(BaseModel):
 
 class ventaCreate(VentaBase):
     pass # id_trans se hereda de la cabecera al insertar
+
+# ---- Datos de impresion de una venta (tirilla / carta): GET /comercial/ventas/impresion/{id_trans}
+class ImpresionLinea(BaseModel):
+    codigo: str
+    descripcion: str
+    unidad: str
+    cantidad: Decimal
+    precio: Decimal
+    porc_dcto: Decimal = Field(alias="porcDcto")
+    importe_dcto: Decimal = Field(alias="importeDcto")
+    neto: Decimal                                  # base de la linea (ya con el descuento, sin IVA)
+    tarifa_iva: Decimal = Field(alias="tarifaIva")   # % de IVA de la linea (0 si no tiene)
+    excluido: bool = False
+    exento: bool = False
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class ImpresionImpuesto(BaseModel):
+    tarifa: Decimal
+    base: Decimal
+    impuesto: Decimal
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class ImpresionPago(BaseModel):
+    medio: str
+    importe: Decimal
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class VentaImpresion(BaseModel):
+    """Todo lo de la venta que hace falta para imprimirla, ya resuelto (codigos de articulo, unidades, % de IVA,
+    cajero, caja, tipo de documento del cliente...). El estado de la factura electronica va aparte (`facturaElectronica`)."""
+    id_trans: int = Field(alias="idTrans")
+    id_sucursal: int = Field(alias="idSucursal")     # sucursal que factura (para los datos del emisor)
+    clase: Optional[str] = None                      # clase del documento (Factura, ...)
+    documento: str                                   # Contado / Credito...
+    es_credito: bool = Field(alias="esCredito")
+    numero: Optional[str] = None                     # serie + numero tal como esta en la cabecera (None si esta pendiente)
+    fecha_hora: datetime = Field(alias="fechaHora")  # cuando se registro la venta
+    fecha_venc: Optional[date] = Field(None, alias="fechaVenc")
+    observacion: Optional[str] = None
+    cliente_nombre: str = Field(alias="clienteNombre")
+    cliente_identificacion: str = Field(alias="clienteIdentificacion")
+    cliente_tipo_documento: Optional[str] = Field(None, alias="clienteTipoDocumento")
+    caja: Optional[str] = None
+    cajero: Optional[str] = None
+    lineas: List[ImpresionLinea]
+    subtotal: Decimal
+    descuento: Decimal
+    impuestos: List[ImpresionImpuesto]               # IVA discriminado por tarifa (solo tarifas > 0)
+    total: Decimal
+    pagos: List[ImpresionPago]
+    recibido: Decimal
+    vuelto: Decimal
+    factura_electronica: Optional[dict] = Field(None, alias="facturaElectronica")
+
+    model_config = ConfigDict(populate_by_name=True)
+
 
 # Esquema para paginacion
 class PaginatedVentaResponse(BaseModel):

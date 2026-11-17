@@ -15,7 +15,7 @@ class MotivoAjusteBase(BaseModel):
     nom_motivo: str = Field(alias="nomMotivo", max_length=80)
     signo: int = Field(alias="signo")
     activo: bool = Field(alias="activo")
-    cta_inventario: str = Field(alias="ctaInventario", max_length=15)
+    id_cuenta: Optional[int] = Field(None, alias="idCuenta")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     logs: List[LogEntry]
 

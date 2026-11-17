@@ -11,8 +11,9 @@ router = APIRouter(
     tags=["compras - Ajuste Costo"])
 
 @router.post("/save")
-def save(ajuste: schema_ajustecosto.AjusteBase, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def save(ajuste: schema_ajustecosto.AjusteBase, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Crea una nueva bodega y retorna el objeto con su ID generado."""
+    ajuste.id_emp = contexto.id_emp  # la empresa sale del token, no del body
     repository_ajustecosto.create_ajuste(db=db, obj=ajuste)
     return {
             "status": "success",

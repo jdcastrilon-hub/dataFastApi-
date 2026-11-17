@@ -35,8 +35,14 @@ class Impuesto(Base):
     es_excluido = Column(Boolean, nullable=False, default=False)
     porc_tasa = Column(Numeric, nullable=False)
     imp_minimo = Column(Numeric, nullable=False)
-    cuenta_vta = Column(String(15), nullable=False)
-    cuenta_cmp = Column(String(15), nullable=False)
+    # Cuentas contables (FK compuesta (id_emp, id) -> m_cuentacontable en la BD): IVA generado en
+    # ventas, IVA descontable en compras y sus devoluciones. Todas opcionales.
+    id_cuenta_vta = Column(Integer, nullable=True)
+    id_cuenta_cmp = Column(Integer, nullable=True)
+    id_cuenta_dev_vta = Column(Integer, nullable=True)
+    id_cuenta_dev_cmp = Column(Integer, nullable=True)
+    # Concepto de retencion (retenciones y autorretenciones se manejan con este mismo maestro)
+    concepto_retencion = Column(String(30), nullable=True)
     logs = Column(JSON, nullable=True)
     fecha_mod = Column(DateTime, default=func.now(), onupdate=func.now(), nullable=False)
 

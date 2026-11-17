@@ -17,7 +17,8 @@ class MotivoAjuste(Base):
     nom_motivo = Column(String(80), nullable=False)
     signo = Column(Integer, nullable=False)
     activo = Column(Boolean, nullable=False)
-    cta_inventario = Column(String(15), nullable=False)
+    # Cuenta de gasto/ingreso por ajuste (FK compuesta (id_emp, id) -> m_cuentacontable en la BD). Opcional.
+    id_cuenta = Column(Integer, nullable=True)
     fecha_mod = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
     logs = Column(JSON, nullable=True)
 

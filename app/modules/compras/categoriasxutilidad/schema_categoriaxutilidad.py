@@ -38,7 +38,10 @@ class CategoriaXUtilidadBase(BaseModel):
 
 
 class CategoriaXUtilidadCreate(CategoriaXUtilidadBase):
-    pass
+    # La utilidad es MARGEN sobre el precio: 100% o mas no tiene precio posible.
+    # Solo se exige al guardar (la base se reutiliza en las respuestas y no debe
+    # romper la lectura de filas cargadas antes de esta regla).
+    porc_utilidad: Decimal = Field(alias="porcUtilidad", ge=0, lt=100)
 
 
 class CategoriaXUtilidadResponse(CategoriaXUtilidadBase):

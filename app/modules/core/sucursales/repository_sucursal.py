@@ -64,7 +64,9 @@ def get_sucursales_by_bodegas(db: Session, id_empresa: int):
         .filter(model_sucursal.Sucursal.id_emp == id_empresa)\
         .all()
     
-    mediopago = db.query(model_medio.MedioPago).order_by(model_medio.MedioPago.orden).all()
+    mediopago = db.query(model_medio.MedioPago)\
+        .filter(model_medio.MedioPago.id_emp == id_empresa)\
+        .order_by(model_medio.MedioPago.orden).all()
     
     # 2. Mapeamos directamente
     resultado = []

@@ -1,4 +1,10 @@
-from sqlalchemy import desc, text
+import base64
+import hashlib
+import struct
+from typing import Any, Dict, Optional, Tuple
+
+from fastapi import HTTPException
+from sqlalchemy import desc, func, text
 from sqlalchemy.orm import Session , joinedload
 from sqlalchemy.exc import IntegrityError, DataError
 from . import model_empresa, schema_empresa
@@ -43,12 +49,69 @@ def update_empresa_perfil(db: Session, id_emp: int, obj):
     db_empresa.cod_ciudad = obj.cod_ciudad
     db_empresa.telefono = obj.telefono
     db_empresa.correo = obj.correo
+    db_empresa.regimen_fiscal = (obj.regimen_fiscal or '').strip() or None
+    db_empresa.codigo_ciiu = (obj.codigo_ciiu or '').strip() or None
     db_empresa.logs = _limitar_logs([log.model_dump() for log in obj.logs])
     db_empresa.fecha_mod = obj.fecha_mod
 
     db.commit()
     db.refresh(db_empresa)
     return db_empresa
+
+
+# ---- Logo de la empresa (tirilla). Se guarda un PNG ya normalizado por el navegador (blanco y negro,
+# ancho maximo 576 px = papel de 80 mm); aqui solo se valida que sea PNG y que no se pase de tamano.
+LOGO_MAX_BYTES = 100 * 1024
+LOGO_MAX_ANCHO = 576
+LOGO_MAX_ALTO = 300
+_PNG_FIRMA = b"\x89PNG\r\n\x1a\n"
+
+
+def validar_logo_png(datos: bytes) -> Tuple[int, int]:
+    """Devuelve (ancho, alto) leidos de la cabecera IHDR; lanza 400 si no es un PNG valido o es muy grande."""
+    if not datos:
+        raise HTTPException(status_code=400, detail="El archivo del logo está vacío.")
+    if len(datos) > LOGO_MAX_BYTES:
+        raise HTTPException(status_code=400, detail=f"El logo pesa más de {LOGO_MAX_BYTES // 1024} KB.")
+    if len(datos) < 33 or not datos.startswith(_PNG_FIRMA) or datos[12:16] != b"IHDR":
+        raise HTTPException(status_code=400, detail="El logo debe ser una imagen PNG.")
+    ancho, alto = struct.unpack(">II", datos[16:24])
+    if ancho < 1 or alto < 1 or ancho > LOGO_MAX_ANCHO or alto > LOGO_MAX_ALTO:
+        raise HTTPException(
+            status_code=400, detail=f"El logo debe medir como máximo {LOGO_MAX_ANCHO} x {LOGO_MAX_ALTO} píxeles.")
+    return ancho, alto
+
+
+def get_logo(db: Session, id_emp: int):
+    return db.query(model_empresa.EmpresaLogo).filter(model_empresa.EmpresaLogo.id_emp == id_emp).first()
+
+
+def logo_datos(db: Session, id_emp: int) -> Optional[Dict[str, Any]]:
+    """El logo como data URL (lo que pide pdfMake) con su huella, o None si la empresa no tiene."""
+    logo = get_logo(db, id_emp)
+    if logo is None:
+        return None
+    b64 = base64.b64encode(logo.imagen).decode("ascii")
+    return {"dataUrl": f"data:{logo.tipo_mime};base64,{b64}", "huella": logo.huella, "ancho": logo.ancho, "alto": logo.alto}
+
+
+def guardar_logo(db: Session, id_emp: int, datos: bytes) -> None:
+    ancho, alto = validar_logo_png(datos)
+    huella = hashlib.sha256(datos).hexdigest()
+    logo = get_logo(db, id_emp)
+    if logo is None:
+        logo = model_empresa.EmpresaLogo(id_emp=id_emp)
+        db.add(logo)
+    logo.imagen, logo.tipo_mime, logo.ancho, logo.alto, logo.huella = datos, "image/png", ancho, alto, huella
+    logo.fecha_mod = func.now()
+    db.commit()
+
+
+def eliminar_logo(db: Session, id_emp: int) -> None:
+    logo = get_logo(db, id_emp)
+    if logo is not None:
+        db.delete(logo)
+        db.commit()
 
 
 # Provisioning: crea la empresa, su rol superadmin, asocia un usuario YA

@@ -89,8 +89,9 @@ def get_stock_disponible(
     idBodega: int ,
     idEstado: int ,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    repository_bodega.validar_bodega_de_empresa(db, idBodega, contexto.id_emp)
     return repository_bodega.get_stock_disponible(db,idArticulo,idCodbarra, idBodega, idEstado)
 
 @router.get("/stockDisponibleMasivo", response_model=List[schema_bodega.StockDisponibleMasivoResponse])
@@ -99,9 +100,10 @@ def get_stock_disponible_masivo(
     idEstado: int,
     cadena: str,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
     """Recalcula el stock de varios codigos de barra (separados por '-') en una sola
     consulta, contra una bodega/estado puntual. Usado al cambiar de bodega/estado en
     una grilla que ya tiene articulos cargados (ajustestock/traslado)."""
+    repository_bodega.validar_bodega_de_empresa(db, idBodega, contexto.id_emp)
     return repository_bodega.get_stock_disponible_masivo(db, idBodega, idEstado, cadena)

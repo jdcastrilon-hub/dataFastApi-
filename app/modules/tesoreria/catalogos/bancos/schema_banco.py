@@ -28,6 +28,7 @@ class BancoBase(BaseModel):
     cod_banco: Optional[str] = Field(alias="codBanco", max_length=10, default=None)
     nom_banco: str = Field(alias="nomBanco", max_length=100)
     nro_cuenta: str = Field(alias="nroCuenta", max_length=30)
+    id_cuenta: Optional[int] = Field(None, alias="idCuenta")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     logs: List[LogEntry]

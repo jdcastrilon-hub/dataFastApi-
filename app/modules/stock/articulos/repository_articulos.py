@@ -1,7 +1,11 @@
+import json
+from datetime import datetime
+
 from fastapi import HTTPException
 from sqlalchemy import desc, exists, false, or_, text
 from sqlalchemy.orm import Session , joinedload
 from . import model_articulos , schema_articulos
+from app.modules.contabilidad.common import validar_grupo_contable
 from app.modules.stock.categorias import models
 from app.modules.core.negocios import model_negocios
 from app.core.numeradores import repository_numerador
@@ -11,6 +15,18 @@ MAX_LOGS_AUDITORIA = 10
 
 # Codigo del numerador (por empresa) que identifica el consecutivo de cod_articulo
 CODIGO_NUMERADOR_ARTICULO = "ARTICULO"
+
+def validar_articulo_de_empresa(db: Session, id_articulo: int, id_emp: int) -> None:
+    """404 si el articulo no pertenece a la empresa activa."""
+    existe = db.query(
+        exists().where(
+            model_articulos.Articulo.id_articulo == id_articulo,
+            model_articulos.Articulo.id_emp == id_emp
+        )
+    ).scalar()
+    if not existe:
+        raise HTTPException(status_code=404, detail="Articulo no encontrado")
+
 
 def _limitar_logs(logs):
     if not logs:
@@ -202,6 +218,113 @@ def get_lotes_articulo(db: Session, id_articulo: int, id_emp: int):
     return [row._mapping for row in result]
 
 
+def actualizar_vencimiento_lote(db: Session, id_lote: int, fec_vencimiento, id_emp: int, usuario_mod: str) -> dict:
+    """Corrige la fecha de vencimiento de un lote. Solo lotes de articulos de la empresa activa
+    (404 si no existe o es de otra empresa). Deja la fecha anterior y la nueva en m_lotes.logs."""
+    lote = db.execute(
+        text("""
+            SELECT L.id, L.fec_vencimiento, L.logs
+            FROM m_lotes L
+            JOIN m_articulos A ON A.id_articulo = L.id_articulo
+            WHERE L.id = :id_lote AND A.id_emp = :id_emp
+            FOR UPDATE OF L
+        """),
+        {"id_lote": id_lote, "id_emp": id_emp}
+    ).first()
+    if lote is None:
+        raise HTTPException(status_code=404, detail="Lote no encontrado")
+
+    anterior = lote.fec_vencimiento
+    if anterior == fec_vencimiento:
+        return {"idLote": id_lote, "fecVencimiento": fec_vencimiento}
+
+    ahora = datetime.now()
+    logs = list(lote.logs or [])
+    logs.append({
+        "operacion": f"Vencimiento {anterior.strftime('%d/%m/%Y')} -> {fec_vencimiento.strftime('%d/%m/%Y')}",
+        "usuario_mod": usuario_mod,
+        "fecha_mod": ahora.isoformat(timespec="seconds"),
+    })
+    db.execute(
+        text("""
+            UPDATE m_lotes
+            SET fec_vencimiento = :fec, logs = CAST(:logs AS json), fecha_mod = :ahora
+            WHERE id = :id_lote
+        """),
+        {"fec": fec_vencimiento, "logs": json.dumps(_limitar_logs(logs)), "ahora": ahora, "id_lote": id_lote}
+    )
+    db.commit()
+    return {"idLote": id_lote, "fecVencimiento": fec_vencimiento}
+
+
+# Existencias de un articulo por lote en UNA bodega/estado (no el total del articulo ni de
+# otras bodegas). Con id_trans (edicion de una venta) se suman las unidades que esa misma venta
+# ya descargo, siempre que sea de la misma bodega/estado: re-guardarla las vuelve a descargar,
+# asi que para ella siguen disponibles.
+_SQL_STOCK_LOTES = """
+    WITH base AS (
+        SELECT id_lote, SUM(cantidad) AS cantidad
+        FROM s_stkbodegaxlote
+        WHERE id_emp = :id_emp AND id_bodega = :id_bodega AND id_estado = :id_estado
+          AND id_lote = ANY(:ids_lote)
+        GROUP BY id_lote
+        UNION ALL
+        SELECT d.id_lote, SUM(d.cantidad) AS cantidad
+        FROM td_facturas d
+        JOIN t_facturas f ON f.id_emp = d.id_emp AND f.id_trans = d.id_trans
+        WHERE :id_trans IS NOT NULL AND d.id_emp = :id_emp AND d.id_trans = :id_trans
+          AND f.id_bodega = :id_bodega AND f.id_estado = :id_estado
+          AND d.id_lote = ANY(:ids_lote)
+        GROUP BY d.id_lote
+    )
+    SELECT id_lote, SUM(cantidad) AS cantidad FROM base GROUP BY id_lote
+"""
+
+
+def stock_por_lote(db: Session, id_emp: int, id_bodega: int, id_estado: int, ids_lote: list,
+                   id_trans: int | None = None, bloquear: bool = False) -> dict:
+    """{id_lote: cantidad disponible} en la bodega/estado. bloquear=True toma candado sobre las
+    filas de stock (FOR UPDATE, hasta el commit/rollback de la transaccion) para que dos ventas
+    simultaneas del mismo lote no se pasen del saldo."""
+    if not ids_lote:
+        return {}
+    ids = sorted(set(ids_lote))
+    if bloquear:
+        db.execute(text("""
+            SELECT 1 FROM s_stkbodegaxlote
+            WHERE id_emp = :id_emp AND id_bodega = :id_bodega AND id_estado = :id_estado
+              AND id_lote = ANY(:ids_lote)
+            ORDER BY id_lote FOR UPDATE
+        """), {"id_emp": id_emp, "id_bodega": id_bodega, "id_estado": id_estado, "ids_lote": ids})
+    filas = db.execute(text(_SQL_STOCK_LOTES), {
+        "id_emp": id_emp, "id_bodega": id_bodega, "id_estado": id_estado,
+        "ids_lote": ids, "id_trans": id_trans}).all()
+    return {f.id_lote: f.cantidad or 0 for f in filas}
+
+
+def get_lotes_venta(db: Session, id_articulo: int, id_bodega: int, id_estado: int, id_emp: int,
+                    id_trans: int | None = None):
+    """Lotes del articulo con existencias en la bodega/estado de la venta, del que vence primero
+    al que vence despues (FEFO). Incluye los vencidos (dias_para_vencer < 0) para que se vean
+    marcados, pero la venta los rechaza."""
+    ids = [r[0] for r in db.execute(
+        text("SELECT id FROM m_lotes WHERE id_articulo = :id_articulo"), {"id_articulo": id_articulo}).all()]
+    saldos = stock_por_lote(db, id_emp, id_bodega, id_estado, ids, id_trans)
+    con_saldo = [i for i in ids if saldos.get(i, 0) > 0]
+    if not con_saldo:
+        return []
+    filas = db.execute(text("""
+        SELECT id AS id_lote, codigo_lote, fec_vencimiento,
+               (fec_vencimiento - CURRENT_DATE) AS dias_para_vencer
+        FROM m_lotes WHERE id = ANY(:ids) ORDER BY fec_vencimiento, codigo_lote
+    """), {"ids": con_saldo}).all()
+    return [
+        {"id_lote": f.id_lote, "codigo_lote": f.codigo_lote, "fec_vencimiento": f.fec_vencimiento,
+         "cantidad": saldos[f.id_lote], "dias_para_vencer": f.dias_para_vencer}
+        for f in filas
+    ]
+
+
 def reservar_id_lote(db: Session, id_articulo: int, codigo_lote: str):
     """
     Mismo patron que generacion_codigobarra(): solo reserva un id real de la
@@ -278,6 +401,7 @@ def create_articulo(db: Session, obj: schema_articulos.ArticuloCreate):
         logs_dict = _limitar_logs([log.model_dump() for log in obj.logs])
         # 1. Crear el objeto principal
         negocio = _obtener_negocio(db, obj.id_negocio)
+        validar_grupo_contable(db, negocio.id_emp if negocio else None, obj.id_grupocontable)
         cod_articulo = _obtener_cod_articulo(db, negocio, obj.cod_articulo)
         bd_articulo = model_articulos.Articulo(
             cod_articulo = cod_articulo,
@@ -294,8 +418,7 @@ def create_articulo(db: Session, obj: schema_articulos.ArticuloCreate):
             maneja_lote = obj.maneja_lote,
             stock_min = obj.stock_min,
             stock_max = obj.stock_max,
-            grupo_contable = obj.grupo_contable,
-            cta_inventario = obj.cta_inventario,
+            id_grupocontable = obj.id_grupocontable,
             logs=logs_dict,
             fecha_mod=obj.fecha_mod)
         db.add(bd_articulo)
@@ -322,6 +445,10 @@ def update_articulo(db: Session, id_articulo: int, obj : schema_articulos.Articu
     if not bd_articulo:
         raise HTTPException(status_code=404, detail="Articulo no encontrado")
 
+    # Se valida antes del try: un error de validacion (400) no debe convertirse en 500
+    negocio_nuevo = _obtener_negocio(db, obj.id_negocio)
+    validar_grupo_contable(db, negocio_nuevo.id_emp if negocio_nuevo else bd_articulo.id_emp, obj.id_grupocontable)
+
     try:
          # Seteamos los valores nuevos sobre el objeto recuperado
         bd_articulo.cod_articulo = obj.cod_articulo
@@ -340,8 +467,7 @@ def update_articulo(db: Session, id_articulo: int, obj : schema_articulos.Articu
         bd_articulo.maneja_lote = obj.maneja_lote
         bd_articulo.stock_min = obj.stock_min
         bd_articulo.stock_max = obj.stock_max
-        bd_articulo.grupo_contable = obj.grupo_contable
-        bd_articulo.cta_inventario = obj.cta_inventario
+        bd_articulo.id_grupocontable = obj.id_grupocontable
     
         bd_articulo.logs = _limitar_logs([log.model_dump() for log in obj.logs])
         bd_articulo.fecha_mod = obj.fecha_mod

@@ -22,17 +22,34 @@ def obtener_confcomercial(
 
     bloqueado = repository_confcomercial.existen_precios(db, contexto.id_emp)
 
+    lotes_dto = repository_confcomercial.get_conflotes(db, contexto.id_emp)
+    maneja_lotes = repository_confcomercial.get_maneja_lotes(db, contexto.id_emp)
+
     if db_conf is None:
         return schema_confcomercial.ConfComercialBase(
             idEmp=contexto.id_emp,
             rolesDescuento=roles_dto,
-            precioIncluyeIvaBloqueado=bloqueado
+            precioIncluyeIvaBloqueado=bloqueado,
+            lotes=lotes_dto,
+            manejaLotes=maneja_lotes
         )
 
     data = schema_confcomercial.ConfComercialBase.model_validate(db_conf)
     data.roles_descuento = roles_dto
     data.precio_incluye_iva_bloqueado = bloqueado
+    data.lotes = lotes_dto
+    data.maneja_lotes = maneja_lotes
     return data
+
+
+@router.get("/lotes", response_model=schema_confcomercial.ConfLotesBase)
+def obtener_conflotes(
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Modo de seleccion de lote y semaforo de vencimiento de la empresa activa. Lo leen
+    las pantallas de venta (venta directa / POS); sin configuracion guardada devuelve los
+    valores por defecto (modo manual, semaforo 30/3 dias)."""
+    return repository_confcomercial.get_conflotes(db, contexto.id_emp)
 
 
 @router.get("/mi-descuento", response_model=schema_confcomercial.MiDescuento)

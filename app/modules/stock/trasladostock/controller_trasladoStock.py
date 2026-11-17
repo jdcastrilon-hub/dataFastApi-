@@ -23,10 +23,10 @@ def list_traslados_paginacion(
     return repository_trasladoStock.get_traslados_paginated(db, page, size, contexto.id_emp, texto)
 
 @router.get("/search", response_model=schema_trasladoStock.TrasladoBase)
-def obtener_traslado(id_trans: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def obtener_traslado(id_trans: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Busca un traslado específico x ID."""
     db_traslado = repository_trasladoStock.get_trasladobodega(db, id_trans=id_trans)
-    if db_traslado is None:
+    if db_traslado is None or db_traslado.id_emp != contexto.id_emp:
         raise HTTPException(status_code=404, detail="Traslado no encontrado")
     return db_traslado
 

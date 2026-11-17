@@ -13,6 +13,8 @@ class Banco(Base):
     cod_banco = Column(String(10), nullable=False)
     nom_banco = Column(String(100), nullable=False)
     nro_cuenta = Column(String(30), nullable=False)
+    # Cuenta contable de este banco (FK compuesta (id_emp, id) -> m_cuentacontable en la BD). Opcional.
+    id_cuenta = Column(Integer, nullable=True)
     activo = Column(Boolean, nullable=False, default=True)
     logs = Column(JSON, nullable=True)
     fecha_mod = Column(DateTime, nullable=True)

@@ -14,41 +14,39 @@ router = APIRouter(
 def list_usuarios_paginacion(
     page: int = Query(0, ge=0),
     size: int = Query(10, ge=1),
-    id_emp: int = Query(...),
     texto: str = Query(None),
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    return repository_usuario.get_usuario_paginated(db, page, size, id_emp, texto)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    return repository_usuario.get_usuario_paginated(db, page, size, contexto.id_emp, texto)
 
 @router.get("/search", response_model=List[esquema_usuario.UsuarioSearch])
 def usuario_search(
     query: str,
-    id_emp: int,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Autocompletar (combo-usuario: asignacion en roles/sucursales/cajas/conceptos,
     etc), acotado a los usuarios de la empresa actual. No confundir con /detalle,
     que es la busqueda por id usada por la pantalla de edicion."""
-    return repository_usuario.find_usuarios_by_query(db, query, id_emp)
+    return repository_usuario.find_usuarios_by_query(db, query, contexto.id_emp)
 
 @router.get("/detalle", response_model=esquema_usuario.UsuarioResponse)
 def obtener_usuario(
     usuario_id: int,
-    id_emp: int,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Busca un usuario especifico x ID, solo si pertenece a la empresa actual."""
-    db_usuario = repository_usuario.get_usuario(db, usuario_id=usuario_id, id_emp=id_emp)
+    db_usuario = repository_usuario.get_usuario(db, usuario_id=usuario_id, id_emp=contexto.id_emp)
     if db_usuario is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     return db_usuario
 
 @router.post("/save")
-def create_usuario(db_usuario: esquema_usuario.UsuarioCreate, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def create_usuario(db_usuario: esquema_usuario.UsuarioCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Crea un nuevo usuario (y lo asocia a la empresa actual via md_empresaxuser).
     No se atrapa la excepcion aqui a proposito: asi los errores de integridad
     (ej. usuario o documento duplicado) los resuelve el manejador global de
     IntegrityError con un mensaje amigable, en una sola llamada."""
+    db_usuario.id_emp = contexto.id_emp  # la empresa sale del token, no del body
     repository_usuario.create_usuario(db=db, obj=db_usuario)
     return {
         "status": "success",
@@ -57,13 +55,14 @@ def create_usuario(db_usuario: esquema_usuario.UsuarioCreate, db: Session = Depe
     }
 
 @router.put("/edit")
-def actualizar_usuario(usuario_id: int, id_emp: int, db_usuario: esquema_usuario.UsuarioCreate, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def actualizar_usuario(usuario_id: int, db_usuario: esquema_usuario.UsuarioCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Actualiza los datos propios de un usuario existente (ver nota en create_usuario sobre el manejo de errores)."""
-    db_actual = repository_usuario.get_usuario(db, usuario_id=usuario_id, id_emp=id_emp)
+    db_actual = repository_usuario.get_usuario(db, usuario_id=usuario_id, id_emp=contexto.id_emp)
     if db_actual is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
-    repository_usuario.update_usuario(db, usuario_id=usuario_id, id_emp=id_emp, obj=db_usuario)
+    db_usuario.id_emp = contexto.id_emp
+    repository_usuario.update_usuario(db, usuario_id=usuario_id, id_emp=contexto.id_emp, obj=db_usuario)
     return {
         "status": "success",
         "message": "Usuario editado exitosamente",
@@ -71,21 +70,21 @@ def actualizar_usuario(usuario_id: int, id_emp: int, db_usuario: esquema_usuario
     }
 
 @router.get("/mi-perfil", response_model=esquema_usuario.MiPerfilResponse)
-def obtener_mi_perfil(id_emp: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def obtener_mi_perfil(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Datos propios del usuario logueado (modal 'Mi Perfil' del toolbar): su
     md_usuarios + m_personas, mas los roles que tiene en la empresa activa."""
-    perfil = repository_usuario.get_mi_perfil(db, id_usuario=usuario_autenticado.id_usuario, id_emp=id_emp)
+    perfil = repository_usuario.get_mi_perfil(db, id_usuario=contexto.usuario.id_usuario, id_emp=contexto.id_emp)
     if perfil is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     return perfil
 
 @router.put("/mi-perfil")
-def actualizar_mi_perfil(obj: esquema_usuario.MiPerfilUpdate, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def actualizar_mi_perfil(obj: esquema_usuario.MiPerfilUpdate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Edita los datos propios del usuario logueado. Sin verificar_permiso: cada
     usuario siempre puede editar su propio perfil, no es un permiso administrable.
     id_usuario sale del JWT, nunca de un parametro - no se puede editar el perfil
     de otro usuario desde aca (ver nota en create_usuario sobre manejo de errores)."""
-    db_usuario = repository_usuario.update_mi_perfil(db, id_usuario=usuario_autenticado.id_usuario, obj=obj)
+    db_usuario = repository_usuario.update_mi_perfil(db, id_usuario=contexto.usuario.id_usuario, obj=obj)
     if db_usuario is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     return {

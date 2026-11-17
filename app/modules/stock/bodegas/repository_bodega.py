@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from sqlalchemy import desc, or_, text
 from sqlalchemy.orm import Session
 from . import model_bodega, schema_bodega
@@ -10,6 +11,17 @@ MAX_LOGS_AUDITORIA = 10
 
 # Codigo del numerador (por empresa) que identifica el consecutivo de cod_bodega
 CODIGO_NUMERADOR_BODEGA = "BODEGA"
+
+def validar_bodega_de_empresa(db: Session, id_bodega: int, id_emp: int) -> None:
+    """404 si la bodega no pertenece a la empresa (bodega -> sucursal -> empresa)."""
+    existe = db.execute(text("""
+        SELECT 1 FROM m_bodegas b
+        JOIN m_sucursales s ON s.id = b.id_sucursal
+        WHERE b.id = :id_bodega AND s.id_emp = :id_emp
+    """), {"id_bodega": id_bodega, "id_emp": id_emp}).first()
+    if existe is None:
+        raise HTTPException(status_code=404, detail="Bodega no encontrada")
+
 
 def _limitar_logs(logs):
     if not logs:

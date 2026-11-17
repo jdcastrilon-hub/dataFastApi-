@@ -1,5 +1,6 @@
 from decimal import Decimal
-from pydantic import BaseModel, ConfigDict, Field
+import re
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from datetime import datetime
 from typing import List, Optional
 
@@ -41,6 +42,42 @@ class DctoRolBase(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
+# --- Lotes en la venta (semaforo de vencimiento), una fila por empresa ---
+_COLOR_HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+class ConfLotesBase(BaseModel):
+    lote_modo: str = Field("manual", alias="loteModo")
+    dias_amarillo: int = Field(30, alias="diasAmarillo", ge=1)
+    dias_rojo: int = Field(3, alias="diasRojo", ge=0)
+    color_verde: str = Field("#2E7D32", alias="colorVerde")
+    color_amarillo: str = Field("#F9A825", alias="colorAmarillo")
+    color_rojo: str = Field("#C62828", alias="colorRojo")
+    color_vencido: str = Field("#6A1B9A", alias="colorVencido")
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+    @field_validator("lote_modo")
+    @classmethod
+    def _modo_valido(cls, v: str) -> str:
+        if v not in ("manual", "sugerido"):
+            raise ValueError("El modo de lote debe ser 'manual' o 'sugerido'.")
+        return v
+
+    @field_validator("color_verde", "color_amarillo", "color_rojo", "color_vencido")
+    @classmethod
+    def _color_valido(cls, v: str) -> str:
+        if not _COLOR_HEX.match(v):
+            raise ValueError("El color debe tener el formato #RRGGBB.")
+        return v.upper()
+
+    @model_validator(mode="after")
+    def _dias_coherentes(self):
+        if self.dias_amarillo <= self.dias_rojo:
+            raise ValueError("Los dias de amarillo deben ser mayores que los dias de rojo.")
+        return self
+
+
 # --- Configuracion comercial (singleton por empresa) ---
 class ConfComercialBase(BaseModel):
     id_emp: Optional[int] = Field(None, alias="idEmp")
@@ -62,5 +99,10 @@ class ConfComercialBase(BaseModel):
     # venta), una sola llamada de guardado para todo el formulario.
     roles_descuento: List[DctoRolBase] = Field(default=[], alias="rolesDescuento")
     bodega_devoluciones: Optional[BodegaSimple] = Field(None, alias="bodegaDevoluciones")
+    # Pestana "Lotes": se lee y se guarda junto con el resto (una sola llamada de guardado).
+    lotes: ConfLotesBase = Field(default_factory=ConfLotesBase)
+    # Solo lectura (viene de m_confstock.maneja_lotes, se ignora al guardar): si esta
+    # apagado, el frontend no muestra la pestana "Lotes".
+    maneja_lotes: bool = Field(False, alias="manejaLotes")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)

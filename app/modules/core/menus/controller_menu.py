@@ -20,10 +20,10 @@ router = APIRouter(
 # POST /core/empresas/save).
 
 @router.get("/menuxuser", response_model=list[schema_menu.MenuResponse])
-def obtener_menu(id_emp: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def obtener_menu(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Arbol de menu filtrado a lo que el usuario puede VER segun sus roles en la
     empresa activa (deny-by-default via md_rol_permiso)."""
-    return repositoty_menu.obtener_menu(db, id_usuario=usuario_autenticado.id_usuario, id_emp=id_emp)
+    return repositoty_menu.obtener_menu(db, id_usuario=contexto.usuario.id_usuario, id_emp=contexto.id_emp)
 
 @router.post("/agregar")
 def agregar_formulario(

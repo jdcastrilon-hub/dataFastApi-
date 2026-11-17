@@ -27,6 +27,8 @@ class MotivoDevolucionVenta(Base):
     # ajuste puramente de valor (sin movimiento de inventario) - eje
     # independiente de devuelve_dinero (ese decide de donde sale el dinero).
     afecta_stock = Column(Boolean, nullable=False, default=True)
+    # Cuenta contable del motivo (FK compuesta en la BD). Opcional.
+    id_cuenta = Column(Integer, nullable=True)
     activo = Column(String(2), nullable=False)
     fecha_mod = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
     logs = Column(JSON, nullable=True)

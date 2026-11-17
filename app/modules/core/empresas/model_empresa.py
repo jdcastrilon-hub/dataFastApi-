@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, PrimaryKeyConstraint, String, JSON, DateTime
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, LargeBinary, PrimaryKeyConstraint, String, JSON, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -22,6 +22,9 @@ class Empresa(Base):
     cod_ciudad = Column(Integer, nullable=False)
     telefono = Column(String(15), nullable=False)
     correo = Column(String(50), nullable=False)
+    # Datos fiscales que la tirilla imprime si la empresa lo decide (m_confimpresion.mostrar_regimen / mostrar_ciiu)
+    regimen_fiscal = Column(String(60), nullable=True)
+    codigo_ciiu = Column(String(10), nullable=True)
 
     # Bloqueo comercial de la empresa completa (ej. mora) - no editable desde
     # el CRUD estandar de empresas, ver docs/tecnica/specs/core/creacion-empresa.md
@@ -39,6 +42,22 @@ class Empresa(Base):
     proveedor = relationship("Proveedor", back_populates="empresa")
     sucursales = relationship("Sucursal", back_populates="empresa")
     usuarios = relationship("EmpresaXUser", back_populates="empresa")
+
+class EmpresaLogo(Base):
+    """Logo de la empresa para la tirilla: PNG ya normalizado (blanco y negro, ancho maximo 576 px) guardado
+    como binario. Tabla aparte para no arrastrar los bytes en cada consulta de la empresa. `huella` es el
+    SHA-256 de la imagen: el navegador la usa para saber si su copia en cache sigue vigente."""
+    __tablename__ = "md_empresa_logo"
+    __table_args__ = {'schema': 'public'}
+
+    id_emp = Column(Integer, ForeignKey('public.md_empresas.id_emp'), primary_key=True)
+    imagen = Column(LargeBinary, nullable=False)
+    tipo_mime = Column(String(30), nullable=False, default="image/png")
+    ancho = Column(Integer, nullable=False)
+    alto = Column(Integer, nullable=False)
+    huella = Column(String(64), nullable=False)
+    fecha_mod = Column(DateTime, nullable=False, server_default=func.now())
+
 
 class EmpresaXUser(Base):
     __tablename__ = 'md_empresaxuser'

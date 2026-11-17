@@ -25,11 +25,10 @@ def obtener_turno(id: int, db: Session = Depends(get_db), contexto: security.Con
 def list_turnos_paginacion(
     page: int = Query(0, ge=0),
     size: int = Query(10, ge=1),
-    idempresa: int = 1,
     texto: str = Query(None),
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    return repository_turno.get_turnos_paginated(db, page, size, idempresa, usuario_autenticado.usuario, texto)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    return repository_turno.get_turnos_paginated(db, page, size, contexto.id_emp, contexto.usuario.usuario, texto)
 
 @router.post("/save")
 def crear_turno(turno: squema_turno.TurnoCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):

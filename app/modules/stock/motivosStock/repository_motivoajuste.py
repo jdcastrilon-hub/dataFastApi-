@@ -1,3 +1,4 @@
+from app.modules.contabilidad.common import validar_cuenta_imputable
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session
 from . import model_motivoajuste ,schema_ajuste
@@ -38,6 +39,7 @@ def get_motivo(db: Session, id_motivo: int):
 
 # Crear un motivo
 def create_motivo(db: Session, obj: schema_ajuste.MotivoAjusteCreate):
+    validar_cuenta_imputable(db, obj.id_emp, obj.id_cuenta, "La cuenta contable del motivo")
     data = obj.model_dump()
     data["logs"] = _limitar_logs(data.get("logs"))
     data["cod_motivo"] = _obtener_cod_motivo(db, data["id_emp"], data.get("cod_motivo"))
@@ -50,6 +52,7 @@ def create_motivo(db: Session, obj: schema_ajuste.MotivoAjusteCreate):
 
 # Actualizar motivo
 def update_motivo(db: Session, id_motivo: int, obj: schema_ajuste.MotivoAjusteCreate):
+    validar_cuenta_imputable(db, obj.id_emp, obj.id_cuenta, "La cuenta contable del motivo")
     db_query = db.query(model_motivoajuste.MotivoAjuste).filter(model_motivoajuste.MotivoAjuste.id == id_motivo)
     db_motivo = db_query.first()
 

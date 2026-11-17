@@ -29,8 +29,7 @@ class ArticulosBase(BaseModel):
     maneja_lote: bool = Field(False, alias="manejaLote")
     stock_min: Optional[int]  = Field(alias="stockMin")
     stock_max: Optional[int]  = Field(alias="stockMax")
-    grupo_contable: str = Field(alias="grupoContable", max_length=20)
-    cta_inventario: Optional[str]  = Field(alias="cuentaInventario", max_length=15)
+    id_grupocontable: Optional[int] = Field(None, alias="idGrupoContable")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod",default=None)
     codigosBarra: List[CodigoBarraBase]
     logs: List[LogEntry]
@@ -152,6 +151,29 @@ class LoteDisponible(BaseModel):
     codigo_lote: str = Field(alias="codigoLote")
     fec_vencimiento: Optional[date] = Field(None, alias="fecVencimiento")
     cantidad: float = Field(alias="cantidad")
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True
+    )
+
+class LoteVenta(BaseModel):
+    """Lote vendible: existencias reales en la bodega y estado de la venta (no el total del
+    articulo). dias_para_vencer < 0 = lote vencido (se muestra pero no se puede vender)."""
+    id_lote: int = Field(alias="idLote")
+    codigo_lote: str = Field(alias="codigoLote")
+    fec_vencimiento: date = Field(alias="fecVencimiento")
+    cantidad: float = Field(alias="cantidad")
+    dias_para_vencer: int = Field(alias="diasParaVencer")
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        populate_by_name=True
+    )
+
+# Correccion de la fecha de vencimiento de un lote ya creado (solo la fecha; el codigo no cambia).
+class LoteVencimientoUpdate(BaseModel):
+    fec_vencimiento: date = Field(alias="fecVencimiento")
 
     model_config = ConfigDict(
         from_attributes=True,

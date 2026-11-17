@@ -29,10 +29,10 @@ def list_motivos_paginacion(
     return repository_motivoajuste.get_motivos_paginated(db, page, size, contexto.id_emp, texto)
 
 @router.get("/search", response_model=schema_ajuste.MotivoAjusteResponse)
-def obtener_motivo(id_motivo: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def obtener_motivo(id_motivo: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Busca un motivo específico x ID."""
     db_motivo = repository_motivoajuste.get_motivo(db, id_motivo=id_motivo)
-    if db_motivo is None:
+    if db_motivo is None or db_motivo.id_emp != contexto.id_emp:
         raise HTTPException(status_code=404, detail="Motivo no encontrado")
     return db_motivo
 

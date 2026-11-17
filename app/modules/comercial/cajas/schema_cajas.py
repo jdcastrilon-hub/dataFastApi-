@@ -34,6 +34,7 @@ class CajaBase(BaseModel):
     id_bodega : int = Field(alias="idBodega")
     id_estado : int = Field(alias="idEstado")
     documento : str = Field(alias="documento", max_length=10)
+    id_cuenta: Optional[int] = Field(None, alias="idCuenta")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod",default=None)
     logs: List[LogEntry]
     usuarios:  List[CajaXUserBase] = Field(default=[], alias="usuarios")

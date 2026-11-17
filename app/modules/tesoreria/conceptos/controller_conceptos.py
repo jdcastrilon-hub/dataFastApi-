@@ -12,20 +12,19 @@ router = APIRouter(
 @router.get("/porusuario", response_model=list[schema_conceptos.ConceptoCombo])
 def conceptos_por_usuario(
     id_usuario: int,
-    idempresa: int,
     signo: int,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Conceptos activos asociados al usuario, filtrados por signo (1=Ingreso/
     -1=Gasto) - usado por Movimiento Caja (comercial)."""
-    return repository_conceptos.get_conceptos_por_usuario(db, id_usuario=id_usuario, idempresa=idempresa, signo=signo)
+    return repository_conceptos.get_conceptos_por_usuario(db, id_usuario=id_usuario, idempresa=contexto.id_emp, signo=signo)
 
 #Buscar concepto por ID
 @router.get("/search", response_model=schema_conceptos.ConceptoBase)
-def obtener_concepto(id: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def obtener_concepto(id: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Busca un concepto específico x ID."""
     bd_concepto = repository_conceptos.get_concepto_by_id(db, id=id)
-    if bd_concepto is None:
+    if bd_concepto is None or bd_concepto.id_emp != contexto.id_emp:
         raise HTTPException(status_code=404, detail="Concepto no encontrado")
     return bd_concepto
 
@@ -33,16 +32,16 @@ def obtener_concepto(id: int, db: Session = Depends(get_db), usuario_autenticado
 def list_conceptos_paginacion(
     page: int = Query(0, ge=0),
     size: int = Query(10, ge=1),
-    idempresa: int = 1,
     texto: str = Query(None),
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    return repository_conceptos.get_conceptos_paginated(db, page, size, idempresa, texto)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    return repository_conceptos.get_conceptos_paginated(db, page, size, contexto.id_emp, texto)
 
 @router.post("/save")
-def crear_concepto(concepto: schema_conceptos.ConceptoCreate, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def crear_concepto(concepto: schema_conceptos.ConceptoCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Crea un nuevo Concepto. No se atrapa la excepcion aqui a proposito: los errores
     de integridad los resuelve el manejador global con un mensaje amigable."""
+    concepto.id_emp = contexto.id_emp  # la empresa sale del token, no del body
     repository_conceptos.create_concepto(db=db, obj=concepto)
     return {
             "status": "success",
@@ -51,8 +50,12 @@ def crear_concepto(concepto: schema_conceptos.ConceptoCreate, db: Session = Depe
     }
 
 @router.put("/edit/{id}")
-def actualizar_concepto(id: int, concepto: schema_conceptos.ConceptoCreate, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def actualizar_concepto(id: int, concepto: schema_conceptos.ConceptoCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Editar un concepto."""
+    existente = repository_conceptos.get_concepto_by_id(db, id=id)
+    if existente is None or existente.id_emp != contexto.id_emp:
+        raise HTTPException(status_code=404, detail="Concepto no encontrado")
+    concepto.id_emp = contexto.id_emp
     repository_conceptos.update_concepto(db=db, id=id, obj=concepto)
     return {
         "status": "success",
@@ -61,8 +64,11 @@ def actualizar_concepto(id: int, concepto: schema_conceptos.ConceptoCreate, db: 
     }
 
 @router.delete("/delete/{id}", status_code=status.HTTP_204_NO_CONTENT)
-def eliminar_concepto(id: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def eliminar_concepto(id: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Elimina un concepto del sistema."""
+    existente = repository_conceptos.get_concepto_by_id(db, id=id)
+    if existente is None or existente.id_emp != contexto.id_emp:
+        raise HTTPException(status_code=404, detail="Concepto no encontrado")
     success = repository_conceptos.delete_concepto(db, id=id)
     if not success:
         raise HTTPException(status_code=404, detail="Concepto no encontrado")

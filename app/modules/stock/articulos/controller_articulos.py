@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from typing import List
 from app.database import get_db
 from . import repository_articulos ,schema_articulos
+from app.modules.stock.bodegas import repository_bodega
 from app.modules.core.usuarios import model_usuario
 from app.core.auth import security
 from app.core.auth.permisos import verificar_permiso
@@ -57,22 +58,42 @@ def search_articulos(
 
 #Validar si existe un codigo de barra para un articulo
 @router.get("/searchArticuloByCodigoBarra", response_model=schema_articulos.GeneracionCodigoBarra)
-def existe_barra(id_articulo: int, cod_barra: str, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def existe_barra(id_articulo: int, cod_barra: str, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    repository_articulos.validar_articulo_de_empresa(db, id_articulo, contexto.id_emp)
     existe = repository_articulos.check_exists_cod_barra(db, id_articulo, cod_barra)
     return repository_articulos.generacion_codigobarra(db,id_articulo,cod_barra)
 
 #Valida el stock actual de los codigos de barra y valida si han tenido movimientos en el stock
 @router.get("/stock-masivo", response_model=List[schema_articulos.ArticuloActualizacionDatos])
-def get_stock_masivo(id_articulo: int,cadena: str,db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def get_stock_masivo(id_articulo: int,cadena: str,db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    repository_articulos.validar_articulo_de_empresa(db, id_articulo, contexto.id_emp)
     return repository_articulos.consultar_stock_codigosbarra(db, cadena, id_articulo)
 
 @router.get("/lotes", response_model=List[schema_articulos.LoteDisponible])
 def get_lotes_articulo(id_articulo: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     return repository_articulos.get_lotes_articulo(db, id_articulo, contexto.id_emp)
 
+# Lotes vendibles de un articulo en la bodega/estado de la venta (con existencias, ordenados por
+# vencimiento). Los usan venta directa y POS; el /lotes de arriba trae todos los lotes del articulo.
+@router.get("/lotes/venta", response_model=List[schema_articulos.LoteVenta])
+def get_lotes_venta(id_articulo: int, id_bodega: int, id_estado: int, id_trans: int | None = None,
+                    db: Session = Depends(get_db),
+                    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    repository_articulos.validar_articulo_de_empresa(db, id_articulo, contexto.id_emp)
+    repository_bodega.validar_bodega_de_empresa(db, id_bodega, contexto.id_emp)
+    return repository_articulos.get_lotes_venta(db, id_articulo, id_bodega, id_estado, contexto.id_emp, id_trans)
+
+# Corrige la fecha de vencimiento de un lote existente (el codigo del lote no se puede cambiar).
+@router.put("/lotes/{id_lote}/vencimiento")
+def actualizar_vencimiento_lote(id_lote: int, datos: schema_articulos.LoteVencimientoUpdate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
+    return repository_articulos.actualizar_vencimiento_lote(
+        db, id_lote, datos.fec_vencimiento, contexto.id_emp, contexto.usuario.nom_usuario)
+
 #Reserva un id de lote (nextval) sin insertar en m_lotes; se materializa al guardar la transaccion que lo usa.
 @router.get("/lotes/reservar", response_model=schema_articulos.LoteReservado)
-def reservar_lote(id_articulo: int, codigo_lote: str, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def reservar_lote(id_articulo: int, codigo_lote: str, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    repository_articulos.validar_articulo_de_empresa(db, id_articulo, contexto.id_emp)
     return repository_articulos.reservar_id_lote(db, id_articulo, codigo_lote)
 
 @router.post("/save")

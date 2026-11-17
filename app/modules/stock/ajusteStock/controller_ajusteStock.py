@@ -24,10 +24,10 @@ def list_bodegas_paginacion(
     return repository_ajusteStock.get_ajustes_paginated(db, page, size, contexto.id_emp, texto)
 
 @router.get("/search", response_model=schema_ajusteStock.AjusteStockBase)
-def obtener_bodega(id_trans: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def obtener_bodega(id_trans: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Busca un ajuste específica x ID."""
     db_ajuste = repository_ajusteStock.get_ajustestock(db, id_trans=id_trans)
-    if db_ajuste is None:
+    if db_ajuste is None or db_ajuste.id_emp != contexto.id_emp:
         raise HTTPException(status_code=404, detail="ajuste no encontrada")
     return db_ajuste
 

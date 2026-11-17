@@ -16,6 +16,7 @@ class MotivoDevolucionVentaBase(BaseModel):
     devuelve_dinero: bool = Field(alias="devuelveDinero", default=False)
     codigo_dian: Optional[int] = Field(alias="codigoDian", default=None)
     afecta_stock: bool = Field(alias="afectaStock", default=True)
+    id_cuenta: Optional[int] = Field(None, alias="idCuenta")
     activo: str = Field(alias="activo", max_length=2)
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     logs: List[LogEntry]

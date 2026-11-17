@@ -53,6 +53,9 @@ class EmpresaPerfilBase(BaseModel):
     cod_ciudad: int = Field(alias="codCiudad")
     telefono: str = Field(alias="telefono", max_length=15)
     correo: str = Field(alias="correo", max_length=50)
+    # Datos fiscales opcionales; se imprimen en la tirilla segun m_confimpresion
+    regimen_fiscal: Optional[str] = Field(None, alias="regimenFiscal", max_length=60)
+    codigo_ciiu: Optional[str] = Field(None, alias="codigoCiiu", max_length=10)
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
     logs: List[LogEntry] = Field(default=[])
 
@@ -66,6 +69,15 @@ class EmpresaPerfilUpdate(EmpresaPerfilBase):
 
 class EmpresaPerfilResponse(EmpresaPerfilBase):
     id_emp: int = Field(alias="idEmp")
+
+# Logo de la empresa para la tirilla (data URL lista para pdfMake)
+class LogoEmpresa(BaseModel):
+    data_url: str = Field(alias="dataUrl")
+    huella: str
+    ancho: int
+    alto: int
+
+    model_config = ConfigDict(populate_by_name=True)
 
 # Payload del endpoint de provisioning (POST /core/empresas/save), ver
 # docs/tecnica/specs/core/creacion-empresa.md. "usuario" es el username de un

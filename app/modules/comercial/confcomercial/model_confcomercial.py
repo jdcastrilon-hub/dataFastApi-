@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, Boolean, ForeignKey, DateTime, JSON, Numeric
+from sqlalchemy import Column, Integer, Boolean, ForeignKey, DateTime, JSON, Numeric, String
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -41,3 +41,25 @@ class ConfComercialDctoRol(Base):
     max_descuento = Column(Numeric(5, 2), nullable=False)
 
     rol = relationship("Rol")
+
+
+class ConfLotes(Base):
+    """Configuracion de lotes en la venta (venta directa / POS), una fila por empresa.
+    Sin fila = valores por defecto (ver repository_confcomercial.get_conflotes)."""
+    __tablename__ = "m_conflotes"
+    __table_args__ = {"schema": "public"}
+
+    id_emp = Column(Integer, ForeignKey("public.md_empresas.id_emp"), primary_key=True)
+    # 'manual': el usuario elige el lote. 'sugerido': el sistema preselecciona el lote
+    # con vencimiento mas proximo (el usuario puede cambiarlo).
+    lote_modo = Column(String(10), nullable=False, default="manual")
+    # Semaforo: verde = vence en mas de dias_amarillo; amarillo = dias_amarillo o menos;
+    # rojo = dias_rojo o menos; vencido = fecha anterior a hoy.
+    dias_amarillo = Column(Integer, nullable=False, default=30)
+    dias_rojo = Column(Integer, nullable=False, default=3)
+    color_verde = Column(String(7), nullable=False, default="#2E7D32")
+    color_amarillo = Column(String(7), nullable=False, default="#F9A825")
+    color_rojo = Column(String(7), nullable=False, default="#C62828")
+    color_vencido = Column(String(7), nullable=False, default="#6A1B9A")
+    fecha_mod = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    logs = Column(JSON, nullable=True)

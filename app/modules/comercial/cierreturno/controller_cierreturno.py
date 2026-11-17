@@ -15,11 +15,10 @@ router = APIRouter(
 def list_cierres_paginacion(
     page: int = Query(0, ge=0),
     size: int = Query(10, ge=1),
-    idempresa: int = 1,
     texto: str = Query(None),
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    return repository_cierreturno.get_cierres_paginated(db, page, size, idempresa, texto)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    return repository_cierreturno.get_cierres_paginated(db, page, size, contexto.id_emp, texto)
 
 
 @router.get("/resumen", response_model=schema_cierreturno.ResumenCierre)

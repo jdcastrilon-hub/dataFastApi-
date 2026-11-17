@@ -15,11 +15,10 @@ router = APIRouter(
 
 @router.get("/filtros", response_model=schema_monitor.filtrosgenerales)
 def filtros(
-    id_empresa: int,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
-    data = repository_monitor.get_filtros(db, id_empresa)
+    data = repository_monitor.get_filtros(db, contexto.id_emp)
 
     if not data:
         return []
@@ -29,7 +28,6 @@ def filtros(
 
 @router.get("/ventasrealizadas", response_model=schema_monitor.MonitorVentasRealizadas)
 def get_ventasrealizadas(
-    id_emp: int,
     fechainicial: date,
     fechafinal: date,
     id_sucursal: Optional[int] = 0,
@@ -38,20 +36,69 @@ def get_ventasrealizadas(
     solo_con_descuento: bool = False,
     clientes: List[int] = Query([]),
     articulos: List[int] = Query([]),
+    estado_dian: Optional[str] = Query(None, pattern="^(VALIDADA|PENDIENTE|ERROR_DATOS|RECHAZADA|SIN_FE|POR_ATENDER)?$"),
     page: int = Query(0, ge=0),
     size: int = Query(10, ge=1),
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
     return repository_monitor.get_ventasrealizadas_data(
-        db, id_emp, fechainicial, fechafinal, id_sucursal, id_caja, page, size,
-        tipos_documento, solo_con_descuento, clientes, articulos
+        db, contexto.id_emp, fechainicial, fechafinal, id_sucursal, id_caja, page, size,
+        tipos_documento, solo_con_descuento, clientes, articulos, estado_dian
     )
+
+
+@router.get("/ventasrealizadas/export")
+def exportar_ventasrealizadas(
+    fechainicial: date,
+    fechafinal: date,
+    id_sucursal: Optional[int] = 0,
+    id_caja: Optional[int] = 0,
+    tipos_documento: List[str] = Query([]),
+    solo_con_descuento: bool = False,
+    clientes: List[int] = Query([]),
+    articulos: List[int] = Query([]),
+    estado_dian: Optional[str] = Query(None, pattern="^(VALIDADA|PENDIENTE|ERROR_DATOS|RECHAZADA|SIN_FE|POR_ATENDER)?$"),
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
+):
+    filas = repository_monitor.get_ventasrealizadas_export_data(
+        db, contexto.id_emp, fechainicial, fechafinal, id_sucursal or 0, id_caja or 0,
+        tipos_documento, solo_con_descuento, clientes, articulos, estado_dian
+    )
+    buffer = repository_monitor.generar_excel_ventasrealizadas(filas)
+    return Response(
+        content=buffer.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="ventas_realizadas.xlsx"'}
+    )
+
+
+# Reporte de turnos: tablero del dia (turnos de hoy + abiertos de dias anteriores), siempre de la
+# empresa del token. No lleva fechas: el "hoy" lo decide el servidor (America/Bogota).
+@router.get("/turnos", response_model=schema_monitor.MonitorTurnos)
+def get_turnos(
+    id_sucursal: Optional[int] = 0,
+    turnos: List[int] = Query([]),
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
+):
+    return repository_monitor.get_turnos_tablero(db, contexto.id_emp, id_sucursal or 0, turnos)
+
+
+@router.get("/turnos/{id_turno}/facturas", response_model=schema_monitor.MonitorVentasRealizadas)
+def get_facturas_turno(
+    id_turno: int,
+    page: int = Query(0, ge=0),
+    size: int = Query(50, ge=1),
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
+):
+    return repository_monitor.get_facturas_turno(db, contexto.id_emp, id_turno, page, size)
 
 
 @router.get("/precios", response_model=schema_monitor.MonitorPrecio)
 def get_precios(
-    id_emp: int,
     lista: int,
     negocio: int,
     categoria: int,
@@ -60,23 +107,22 @@ def get_precios(
     page: int = Query(0, ge=0),
     size: int = Query(10, ge=1),
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
-    return repository_monitor.get_precios(db, id_emp, lista, negocio, categoria, subcategoria, page, size, articulos)
+    return repository_monitor.get_precios(db, contexto.id_emp, lista, negocio, categoria, subcategoria, page, size, articulos)
 
 
 @router.get("/precios/export")
 def exportar_precios(
-    id_emp: int,
     lista: int,
     negocio: int,
     categoria: int,
     subcategoria: int,
     articulos: List[int] = Query([]),
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
-    filas = repository_monitor.get_precios_export_data(db, id_emp, lista, negocio, categoria, subcategoria, articulos)
+    filas = repository_monitor.get_precios_export_data(db, contexto.id_emp, lista, negocio, categoria, subcategoria, articulos)
     buffer = repository_monitor.generar_excel_precios(filas)
     return Response(
         content=buffer.getvalue(),

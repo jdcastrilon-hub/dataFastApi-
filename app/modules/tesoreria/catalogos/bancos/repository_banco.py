@@ -1,3 +1,4 @@
+from app.modules.contabilidad.common import validar_cuenta_imputable
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session, joinedload
 from . import model_banco, schema_banco
@@ -42,6 +43,7 @@ def get_banco(db: Session, banco_id: int):
 
 # Crear un banco
 def create_banco(db: Session, obj: schema_banco.BancoCreate):
+    validar_cuenta_imputable(db, obj.id_emp, obj.id_cuenta, "La cuenta contable del banco")
     logs_dict = _limitar_logs([log.model_dump() for log in obj.logs])
 
     db_banco = model_banco.Banco(
@@ -49,6 +51,7 @@ def create_banco(db: Session, obj: schema_banco.BancoCreate):
         cod_banco=_obtener_cod_banco(db, obj.id_emp, obj.cod_banco),
         nom_banco=obj.nom_banco,
         nro_cuenta=obj.nro_cuenta,
+        id_cuenta=obj.id_cuenta,
         activo=obj.activo,
         logs=logs_dict,
         fecha_mod=obj.fecha_mod
@@ -65,12 +68,14 @@ def create_banco(db: Session, obj: schema_banco.BancoCreate):
 
 # Actualizar banco
 def update_banco(db: Session, banco_id: int, obj: schema_banco.BancoCreate):
+    validar_cuenta_imputable(db, obj.id_emp, obj.id_cuenta, "La cuenta contable del banco")
     db_banco = db.query(model_banco.Banco).filter(model_banco.Banco.id == banco_id).first()
 
     if db_banco:
         db_banco.cod_banco = obj.cod_banco
         db_banco.nom_banco = obj.nom_banco
         db_banco.nro_cuenta = obj.nro_cuenta
+        db_banco.id_cuenta = obj.id_cuenta
         db_banco.activo = obj.activo
         db_banco.logs = _limitar_logs([log.model_dump() for log in obj.logs])
         db_banco.fecha_mod = obj.fecha_mod

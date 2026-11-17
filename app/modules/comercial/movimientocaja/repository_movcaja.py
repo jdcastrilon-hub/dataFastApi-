@@ -49,6 +49,14 @@ def get_movcajas_paginated(db: Session, page: int, size: int, idempresa: int, te
     }
 
 
+def turno_es_de_empresa(db: Session, id_turno: int, id_emp: int) -> bool:
+    """True si el turno (t_abrirturno) pertenece a la empresa indicada."""
+    return db.execute(
+        text("SELECT 1 FROM t_abrirturno WHERE id = :id AND id_emp = :id_emp"),
+        {"id": id_turno, "id_emp": id_emp}
+    ).first() is not None
+
+
 def get_movcaja_by_id(db: Session, id: int):
     return db.query(model_movcaja.TMovCaja).filter(model_movcaja.TMovCaja.id == id).options(
         joinedload(model_movcaja.TMovCaja.concepto)

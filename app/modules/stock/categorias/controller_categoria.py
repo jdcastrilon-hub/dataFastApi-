@@ -34,10 +34,10 @@ def list_categorias_paginacion(
     return repository_categoria.get_categorias_paginated(db, page, size, contexto.id_emp, texto)
 
 @router.get("/search", response_model=schema_categoria.CategoriaBase)
-def obtener_categoria(categoria_id: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def obtener_categoria(categoria_id: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Busca una categoria específica x ID."""
     db_categoria= repository_categoria.get_categoriaByID(db, categoria_id)
-    if db_categoria is None:
+    if db_categoria is None or db_categoria.id_emp != contexto.id_emp:
         raise HTTPException(status_code=404, detail="Bodega no encontrada")
     return db_categoria
 

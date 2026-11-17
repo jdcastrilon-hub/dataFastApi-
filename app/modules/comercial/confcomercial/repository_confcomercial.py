@@ -1,3 +1,4 @@
+from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.orm import Session, joinedload
 from fastapi import HTTPException
@@ -69,6 +70,24 @@ def validar_descuento_venta(db: Session, id_usuario: int, id_emp: int, porc_enca
             detail=f"Tu rol solo permite descuentos de hasta {maximo.normalize():f}%.")
 
 
+# Configuracion de lotes de la empresa; sin fila guardada devuelve los valores por defecto.
+def get_conflotes(db: Session, id_emp: int) -> schema_confcomercial.ConfLotesBase:
+    fila = db.query(model_confcomercial.ConfLotes).filter(
+        model_confcomercial.ConfLotes.id_emp == id_emp).first()
+    if fila is None:
+        return schema_confcomercial.ConfLotesBase()
+    return schema_confcomercial.ConfLotesBase.model_validate(fila)
+
+
+# Interruptor "maneja lotes" de la empresa (m_confstock, se edita en Stock > Configuracion).
+# Solo se lee aca para decidir si el frontend muestra la pestana "Lotes"; sin fila = apagado.
+def get_maneja_lotes(db: Session, id_emp: int) -> bool:
+    return bool(db.execute(
+        text("SELECT maneja_lotes FROM m_confstock WHERE id_emp = :id_emp"),
+        {"id_emp": id_emp}
+    ).scalar())
+
+
 def get_roles_descuento(db: Session, id_emp: int):
     return (
         db.query(model_confcomercial.ConfComercialDctoRol)
@@ -117,6 +136,22 @@ def upsert_confcomercial(db: Session, id_emp: int, obj: schema_confcomercial.Con
             id_rol=item.id_rol,
             max_descuento=item.max_descuento
         ))
+
+    # Pestana "Lotes" (m_conflotes, una fila por empresa) en la misma transaccion.
+    lotes = db.query(model_confcomercial.ConfLotes).filter(
+        model_confcomercial.ConfLotes.id_emp == id_emp).first()
+    if lotes is None:
+        lotes = model_confcomercial.ConfLotes(id_emp=id_emp)
+        db.add(lotes)
+    lotes.lote_modo = obj.lotes.lote_modo
+    lotes.dias_amarillo = obj.lotes.dias_amarillo
+    lotes.dias_rojo = obj.lotes.dias_rojo
+    lotes.color_verde = obj.lotes.color_verde
+    lotes.color_amarillo = obj.lotes.color_amarillo
+    lotes.color_rojo = obj.lotes.color_rojo
+    lotes.color_vencido = obj.lotes.color_vencido
+    lotes.logs = _limitar_logs([log.model_dump() for log in obj.logs])
+    lotes.fecha_mod = obj.fecha_mod or datetime.utcnow()
 
     db.commit()
     db.refresh(existente)

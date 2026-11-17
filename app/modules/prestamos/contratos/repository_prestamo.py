@@ -66,8 +66,8 @@ def _generar_cronograma(id_emp: int, fec_desembolso: date, num_cuotas: int, dias
 # cliente" de movimientocaja/repository_movcaja.py). Un medio de pago con
 # id_banco cargado (Transferencia/Tarjeta) resuelve el banco solo; uno sin
 # banco (Efectivo) exige que el formulario haya mandado id_caja.
-def _resolver_caja_banco(db: Session, id_mediopago: int, id_caja: int | None) -> tuple[int | None, int | None]:
-    mediopago = db.query(MedioPago).filter(MedioPago.id == id_mediopago).first()
+def _resolver_caja_banco(db: Session, id_emp: int, id_mediopago: int, id_caja: int | None) -> tuple[int | None, int | None]:
+    mediopago = db.query(MedioPago).filter(MedioPago.id == id_mediopago, MedioPago.id_emp == id_emp).first()
     if not mediopago:
         raise HTTPException(status_code=404, detail="Medio de pago no encontrado")
 
@@ -105,7 +105,7 @@ def create_prestamo(db: Session, id_emp: int, obj: schema_prestamo.PrestamoCreat
 
     valor_cuota = _calcular_valor_cuota(formula.codigo, obj.capital, obj.num_cuotas, obj.tasa_pct)
     fec_fin = _calcular_fec_fin(obj.fec_desembolso, obj.num_cuotas, periodicidad.dias)
-    id_caja, id_banco = _resolver_caja_banco(db, obj.id_mediopago, obj.id_caja)
+    id_caja, id_banco = _resolver_caja_banco(db, id_emp, obj.id_mediopago, obj.id_caja)
     nro_docum = _siguiente_nro_docum(db, id_emp)
     logs_dict = [log.model_dump() for log in obj.logs]
 

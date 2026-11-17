@@ -1,3 +1,4 @@
+from app.modules.contabilidad.common import validar_cuenta_imputable
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session, joinedload
 from . import model_medio , schema_medio
@@ -9,8 +10,9 @@ def _limitar_logs(logs: list) -> list:
     return logs[-MAX_LOGS_AUDITORIA:] if logs else logs
 
 # Obtener todas las bodegas ordenadas de mayor a menor
-def get_medios_pago(db: Session):
+def get_medios_pago(db: Session, id_emp: int):
     return db.query(model_medio.MedioPago)\
+        .filter(model_medio.MedioPago.id_emp == id_emp)\
         .options(joinedload(model_medio.MedioPago.banco))\
         .order_by(model_medio.MedioPago.orden).all()
 
@@ -50,12 +52,14 @@ def get_medio_pago_by_id(db: Session, id: int):
 
 # Crear un medio de pago
 def create_medio_pago(db: Session, obj: schema_medio.MedioPagoCreate):
+    validar_cuenta_imputable(db, obj.id_emp, obj.id_cuenta, "La cuenta contable del medio de pago")
     db_medio = model_medio.MedioPago(
         id_emp=obj.id_emp,
         tipo=obj.tipo,
         orden=obj.orden,
         id_banco=obj.id_banco,
         cod_dian=obj.cod_dian,
+        id_cuenta=obj.id_cuenta,
         logs=_limitar_logs([log.model_dump() for log in obj.logs] if obj.logs else []),
         fecha_mod=obj.fecha_mod
     )
@@ -66,6 +70,7 @@ def create_medio_pago(db: Session, obj: schema_medio.MedioPagoCreate):
 
 # Actualizar un medio de pago
 def update_medio_pago(db: Session, id: int, obj: schema_medio.MedioPagoCreate):
+    validar_cuenta_imputable(db, obj.id_emp, obj.id_cuenta, "La cuenta contable del medio de pago")
     db_medio = db.query(model_medio.MedioPago).filter(model_medio.MedioPago.id == id).first()
     if not db_medio:
         return None
@@ -74,6 +79,7 @@ def update_medio_pago(db: Session, id: int, obj: schema_medio.MedioPagoCreate):
     db_medio.orden = obj.orden
     db_medio.id_banco = obj.id_banco
     db_medio.cod_dian = obj.cod_dian
+    db_medio.id_cuenta = obj.id_cuenta
     db_medio.logs = _limitar_logs([log.model_dump() for log in obj.logs] if obj.logs else [])
     db_medio.fecha_mod = obj.fecha_mod
 

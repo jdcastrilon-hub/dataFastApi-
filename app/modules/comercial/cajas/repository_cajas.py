@@ -1,3 +1,4 @@
+from app.modules.contabilidad.common import validar_cuenta_imputable
 from fastapi import HTTPException
 from sqlalchemy import String, cast, desc, or_, text
 from sqlalchemy.exc import DataError, IntegrityError
@@ -88,6 +89,7 @@ def get_caja_by_id(db: Session, id: int):
 
 # Actualizar caja
 def update_caja(db: Session, id: int, obj: schema_cajas.CajaCreate):
+    validar_cuenta_imputable(db, obj.id_emp, obj.id_cuenta, "La cuenta contable de la caja")
     try:
         db_caja = db.query(model_cajas.MCaja).filter(model_cajas.MCaja.id == id).first()
         if not db_caja:
@@ -106,6 +108,7 @@ def update_caja(db: Session, id: int, obj: schema_cajas.CajaCreate):
         db_caja.id_bodega = obj.id_bodega
         db_caja.id_estado = obj.id_estado
         db_caja.documento = obj.documento
+        db_caja.id_cuenta = obj.id_cuenta
         db_caja.logs = _limitar_logs([log.model_dump() for log in obj.logs])
         db_caja.fecha_mod = obj.fecha_mod
 
@@ -143,6 +146,7 @@ def create_caja(db: Session, obj: schema_cajas.CajaCreate):
     # Convertimos la lista de objetos LogEntry a una lista de diccionarios
     logs_dict = _limitar_logs([log.model_dump() for log in obj.logs])
     _validar_estado_venta(db, obj.id_emp, obj.cajapos, obj.id_estado)
+    validar_cuenta_imputable(db, obj.id_emp, obj.id_cuenta, "La cuenta contable de la caja")
     # 1. Crear el objeto principal
     db_caja = model_cajas.MCaja(
         id_emp=obj.id_emp,
@@ -156,6 +160,7 @@ def create_caja(db: Session, obj: schema_cajas.CajaCreate):
         id_bodega=obj.id_bodega,
         id_estado=obj.id_estado,
         documento=obj.documento,
+        id_cuenta=obj.id_cuenta,
         status=obj.status,
         logs=logs_dict,
         fecha_mod=obj.fecha_mod

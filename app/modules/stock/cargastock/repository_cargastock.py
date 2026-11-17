@@ -18,6 +18,7 @@ from app.modules.impuestos.impuesto import modal_impuesto
 from app.modules.stock.bodegas import model_bodega
 from app.modules.core.sucursales import model_sucursal
 from app.modules.core.negocios import model_negocios
+from app.modules.contabilidad.gruposcontables.model_grupocontable import GrupoContable
 
 # Máximo de entradas de auditoría que se conservan en el jsonb "logs".
 MAX_LOGS_AUDITORIA = 10
@@ -48,7 +49,7 @@ DESCRIPCION_COLUMNAS = {
     "precio_venta": ("Si", "Precio de venta de referencia. Por ahora es solo informativo."),
     "unidad": ("Si (solo articulo nuevo)", "Codigo de la unidad de medida; debe existir en el maestro de unidades."),
     "tipo_servicio": ("Si (solo articulo nuevo)", "Codigo del tipo de servicio; debe existir en el maestro."),
-    "grupo_contable": ("Si (solo articulo nuevo)", "Grupo contable del articulo."),
+    "grupo_contable": ("No", "Codigo del grupo contable del articulo (maestro de Grupos contables). Es opcional: si va vacio, o el codigo no existe, el articulo queda sin grupo y se le asigna despues desde el articulo."),
     "impuesto": ("Si (solo articulo nuevo)", "Nombre exacto de la tasa segun el maestro de impuestos (ej: 'IVA 19%', 'IVA 0%'). Debe existir previamente."),
     "lote": ("No", "Codigo del lote, solo si el articulo maneja lotes. Si se diligencia, 'fecha_vencimiento' es obligatoria."),
     "fecha_vencimiento": ("Condicional", "Obligatoria unicamente si se diligencio la columna 'lote'."),
@@ -282,6 +283,11 @@ def procesar_carga_stock(
     impuestos = db.query(modal_impuesto.Impuesto).filter(modal_impuesto.Impuesto.id_emp == id_emp).all()
     impuesto_por_nombre, impuestos_ambiguos = _construir_indice(impuestos, lambda i: i.nombre_tasa)
 
+    # Grupos contables (opcional): un codigo que no existe se ignora, para seguir aceptando
+    # archivos antiguos cuya columna grupo_contable era texto libre (ej. 'SRV')
+    grupos = db.query(GrupoContable).filter(GrupoContable.id_emp == id_emp, GrupoContable.activo == True).all()
+    grupo_por_codigo, _ = _construir_indice(grupos, lambda g: g.codigo)
+
     # Codigos de barra ya existentes para cualquier negocio de esta empresa
     codigosbarra_existentes = (
         db.query(model_articulos.CodigosBarra, model_articulos.Articulo)
@@ -482,10 +488,6 @@ def procesar_carga_stock(
             errores.append({"fila": representante["fila"], "mensaje": f"El tipo de servicio '{representante['servicio_txt']}' no existe."})
             continue
 
-        if not representante["grupo_contable_txt"]:
-            errores.append({"fila": representante["fila"], "mensaje": "El grupo contable es obligatorio para un artículo nuevo."})
-            continue
-
         if not representante["impuesto_txt"]:
             errores.append({"fila": representante["fila"], "mensaje": "El impuesto (IVA) es obligatorio para un artículo nuevo."})
             continue
@@ -506,7 +508,7 @@ def procesar_carga_stock(
             "id_subcategoria": id_subcategoria,
             "id_unidad": id_unidad,
             "id_tiposervicio": id_servicio,
-            "grupo_contable": representante["grupo_contable_txt"],
+            "id_grupocontable": grupo_por_codigo.get(representante["grupo_contable_txt"].lower()) if representante["grupo_contable_txt"] else None,
             "id_impuesto": id_impuesto,
             "nombre": representante["nombre"],
             "codigo": representante["codigo"],
@@ -643,7 +645,7 @@ def procesar_carga_stock(
                         id_subcategoria=datos["id_subcategoria"],
                         id_unidad=datos["id_unidad"],
                         id_tiposervicio=datos["id_tiposervicio"],
-                        grupo_contable=datos["grupo_contable"],
+                        id_grupocontable=datos["id_grupocontable"],
                         id_impuesto=datos["id_impuesto"],
                         activo_stock=True,
                         maneja_lote=f["maneja_lote"],
@@ -743,8 +745,8 @@ def procesar_carga_stock(
 
 
 #Paginacion
-def get_cargas_paginated(db: Session, page: int, size: int, texto: str = None):
-    query = db.query(models.CargaStock)
+def get_cargas_paginated(db: Session, page: int, size: int, id_emp: int, texto: str = None):
+    query = db.query(models.CargaStock).filter(models.CargaStock.id_emp == id_emp)
 
     if texto:
         patron = f"%{texto}%"

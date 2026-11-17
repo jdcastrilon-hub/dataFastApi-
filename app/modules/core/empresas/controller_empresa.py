@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status,Query
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status,Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from app.database import get_db
 from . import repository_empresa, schema_empresa
 from app.modules.core.usuarios import model_usuario
@@ -17,28 +17,28 @@ router = APIRouter(
     tags=["Core - Empresas"])
 
 @router.get("/list", response_model=List[schema_empresa.EmpresaListaCombo])
-def listar_empresas( db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def listar_empresas( db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Obtiene la lista de todas las empresas."""
     return repository_empresa.get_empresas(db)
 
 @router.get("/listByNegocios", response_model=List[schema_empresa.EmpresaListaByNegocios])
-def listar_empresas( db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def listar_empresas( db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Obtiene la lista de todas las empresas."""
     return repository_empresa.get_empresasByNegocios(db)
 
 @router.get("/mi-empresa", response_model=schema_empresa.EmpresaPerfilResponse)
-def obtener_mi_empresa(id_emp: int, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def obtener_mi_empresa(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Datos de perfil de la empresa activa (pantalla 'Mi Empresa' en Administracion)."""
-    db_empresa = repository_empresa.get_empresa(db, id_emp=id_emp)
+    db_empresa = repository_empresa.get_empresa(db, id_emp=contexto.id_emp)
     if db_empresa is None:
         raise HTTPException(status_code=404, detail="Empresa no encontrada")
     return db_empresa
 
 @router.put("/mi-empresa")
-def actualizar_mi_empresa(id_emp: int, empresa: schema_empresa.EmpresaPerfilUpdate, db: Session = Depends(get_db), usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
+def actualizar_mi_empresa(empresa: schema_empresa.EmpresaPerfilUpdate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Edita el perfil de la empresa activa (ver nota en otros modulos sobre el manejo de errores: sin try/except local, lo resuelve el manejador global)."""
-    verificar_permiso(db, usuario_autenticado.id_usuario, id_emp, MENU_CODIGO, "EDITAR")
-    db_empresa = repository_empresa.update_empresa_perfil(db, id_emp=id_emp, obj=empresa)
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
+    db_empresa = repository_empresa.update_empresa_perfil(db, id_emp=contexto.id_emp, obj=empresa)
     if db_empresa is None:
         raise HTTPException(status_code=404, detail="Empresa no encontrada")
     return {
@@ -46,6 +46,26 @@ def actualizar_mi_empresa(id_emp: int, empresa: schema_empresa.EmpresaPerfilUpda
         "message": "Empresa actualizada exitosamente",
         "data": None
     }
+
+@router.get("/logo", response_model=Optional[schema_empresa.LogoEmpresa])
+def obtener_logo(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Logo de la empresa activa (para la vista previa en Mi Empresa); null si no tiene."""
+    return repository_empresa.logo_datos(db, contexto.id_emp)
+
+@router.put("/logo")
+def guardar_logo(archivo: UploadFile = File(...), db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Sube el logo de la empresa activa: un PNG de hasta 100 KB y 576 x 300 px, que el navegador ya dejó en
+    blanco y negro. Se guarda como binario; la tirilla lo usa solo si está activado en la configuración de impresión."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
+    datos = archivo.file.read(repository_empresa.LOGO_MAX_BYTES + 1)
+    repository_empresa.guardar_logo(db, contexto.id_emp, datos)
+    return {"status": "success", "message": "Logo guardado exitosamente", "data": None}
+
+@router.delete("/logo")
+def eliminar_logo(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
+    repository_empresa.eliminar_logo(db, contexto.id_emp)
+    return {"status": "success", "message": "Logo eliminado", "data": None}
 
 @router.post("/save", dependencies=[Depends(security.verificar_clave_admin_interna)])
 def crear_empresa(empresa: schema_empresa.EmpresaCreate, db: Session = Depends(get_db)):

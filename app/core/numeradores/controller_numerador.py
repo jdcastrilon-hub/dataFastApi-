@@ -11,11 +11,11 @@ router = APIRouter(
 
 @router.get("/preview")
 def previsualizar_numerador(
-    id_emp: int,
     codigo: str,
     db: Session = Depends(get_db),
-    usuario_autenticado: model_usuario.Usuario = Depends(security.obtener_usuario_actual)):
-    """Devuelve el siguiente consecutivo tentativo para (id_emp, codigo) SIN
-    consumirlo - ver la nota en repository_numerador.previsualizar_numerador."""
-    valor = repository_numerador.previsualizar_numerador(db, id_emp=id_emp, codigo=codigo)
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Devuelve el siguiente consecutivo tentativo para (empresa activa, codigo) SIN
+    consumirlo - ver la nota en repository_numerador.previsualizar_numerador. La empresa
+    sale del token."""
+    valor = repository_numerador.previsualizar_numerador(db, id_emp=contexto.id_emp, codigo=codigo)
     return {"next_value": valor}
