@@ -1,0 +1,1653 @@
+{
+  "plantilla": "COMERCIO",
+  "descripcion": "PUC comercial reducido para comercio / tienda. Códigos de subcuenta por validar con un contador.",
+  "configuracion": {
+    "nivel_uso": "BASICO",
+    "cuenta_redondeo": "429581",
+    "tolerancia_redondeo": 100.0,
+    "cuenta_resultado": "360505",
+    "cuenta_utilidades": "370505"
+  },
+  "auxiliares": [
+    {
+      "codigo": "CAJA",
+      "nombre": "Caja",
+      "tipo": "DISPONIBLE",
+      "tipo_titular": null,
+      "analiza_titular": false,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": 1,
+      "es_disponible": true,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "BANCOS",
+      "nombre": "Bancos",
+      "tipo": "DISPONIBLE",
+      "tipo_titular": null,
+      "analiza_titular": false,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": 1,
+      "es_disponible": true,
+      "es_conciliable": true,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "CLIENTES",
+      "nombre": "Clientes",
+      "tipo": "DEUDORES",
+      "tipo_titular": "CLIENTE",
+      "analiza_titular": true,
+      "analiza_documento": true,
+      "analiza_vencimiento": true,
+      "signo": 1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "EMPLEADOS",
+      "nombre": "Cuentas por cobrar a empleados",
+      "tipo": "DEUDORES",
+      "tipo_titular": "EMPLEADO",
+      "analiza_titular": true,
+      "analiza_documento": true,
+      "analiza_vencimiento": true,
+      "signo": 1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "ANTPROV",
+      "nombre": "Anticipos a proveedores",
+      "tipo": "DEUDORES",
+      "tipo_titular": "PROVEEDOR",
+      "analiza_titular": true,
+      "analiza_documento": true,
+      "analiza_vencimiento": false,
+      "signo": 1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "PROVEEDORES",
+      "nombre": "Proveedores",
+      "tipo": "ACREEDORES",
+      "tipo_titular": "PROVEEDOR",
+      "analiza_titular": true,
+      "analiza_documento": true,
+      "analiza_vencimiento": true,
+      "signo": -1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "ACREEDORES",
+      "nombre": "Acreedores varios",
+      "tipo": "ACREEDORES",
+      "tipo_titular": "CUALQUIERA",
+      "analiza_titular": true,
+      "analiza_documento": true,
+      "analiza_vencimiento": true,
+      "signo": -1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "ANTCLI",
+      "nombre": "Anticipos de clientes",
+      "tipo": "ACREEDORES",
+      "tipo_titular": "CLIENTE",
+      "analiza_titular": true,
+      "analiza_documento": true,
+      "analiza_vencimiento": false,
+      "signo": -1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "IMPUESTOS",
+      "nombre": "Impuestos por pagar",
+      "tipo": "IMPUESTOS",
+      "tipo_titular": null,
+      "analiza_titular": false,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": -1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "RETFAVOR",
+      "nombre": "Retenciones a favor",
+      "tipo": "IMPUESTOS",
+      "tipo_titular": "CUALQUIERA",
+      "analiza_titular": true,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": 1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "RETPAGAR",
+      "nombre": "Retenciones por pagar",
+      "tipo": "IMPUESTOS",
+      "tipo_titular": "CUALQUIERA",
+      "analiza_titular": true,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": -1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "INVENTARIO",
+      "nombre": "Inventario",
+      "tipo": "BIENES",
+      "tipo_titular": null,
+      "analiza_titular": false,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": 1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "ACTFIJO",
+      "nombre": "Activos fijos",
+      "tipo": "BIENES",
+      "tipo_titular": null,
+      "analiza_titular": false,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": 1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "PATRIMONIO",
+      "nombre": "Patrimonio",
+      "tipo": "IMPUTACION",
+      "tipo_titular": null,
+      "analiza_titular": false,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": -1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "INGCOSTO",
+      "nombre": "Ingresos y costo de ventas",
+      "tipo": "IMPUTACION",
+      "tipo_titular": null,
+      "analiza_titular": false,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": -1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": false,
+      "exige_negocio": false
+    },
+    {
+      "codigo": "GASTOS",
+      "nombre": "Gastos",
+      "tipo": "IMPUTACION",
+      "tipo_titular": null,
+      "analiza_titular": false,
+      "analiza_documento": false,
+      "analiza_vencimiento": false,
+      "signo": 1,
+      "es_disponible": false,
+      "es_conciliable": false,
+      "exige_centro_costo": true,
+      "exige_negocio": true
+    }
+  ],
+  "rubros": [
+    {
+      "codigo": "B_DISP",
+      "nombre": "Disponible",
+      "estado": "BALANCE",
+      "orden": 1,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "B_DEUD",
+      "nombre": "Deudores",
+      "estado": "BALANCE",
+      "orden": 2,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "B_INV",
+      "nombre": "Inventarios",
+      "estado": "BALANCE",
+      "orden": 3,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "B_PPE",
+      "nombre": "Propiedad, planta y equipo",
+      "estado": "BALANCE",
+      "orden": 4,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "B_OBLF",
+      "nombre": "Obligaciones financieras",
+      "estado": "BALANCE",
+      "orden": 5,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "B_PROV",
+      "nombre": "Proveedores y cuentas por pagar",
+      "estado": "BALANCE",
+      "orden": 6,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "B_IMP",
+      "nombre": "Impuestos por pagar",
+      "estado": "BALANCE",
+      "orden": 7,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "B_OTPAS",
+      "nombre": "Otros pasivos",
+      "estado": "BALANCE",
+      "orden": 8,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "B_PAT",
+      "nombre": "Patrimonio",
+      "estado": "BALANCE",
+      "orden": 9,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "R_ING",
+      "nombre": "Ingresos operacionales",
+      "estado": "RESULTADOS",
+      "orden": 1,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "R_DEV",
+      "nombre": "Devoluciones y descuentos",
+      "estado": "RESULTADOS",
+      "orden": 2,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "R_COSTO",
+      "nombre": "Costo de ventas",
+      "estado": "RESULTADOS",
+      "orden": 3,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "R_GADM",
+      "nombre": "Gastos de administración",
+      "estado": "RESULTADOS",
+      "orden": 4,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "R_GVTA",
+      "nombre": "Gastos de ventas",
+      "estado": "RESULTADOS",
+      "orden": 5,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "R_OING",
+      "nombre": "Otros ingresos",
+      "estado": "RESULTADOS",
+      "orden": 6,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "R_OGAS",
+      "nombre": "Otros gastos",
+      "estado": "RESULTADOS",
+      "orden": 7,
+      "signo_presentacion": 1
+    },
+    {
+      "codigo": "R_RENTA",
+      "nombre": "Impuesto de renta",
+      "estado": "RESULTADOS",
+      "orden": 8,
+      "signo_presentacion": 1
+    }
+  ],
+  "cuentas": [
+    {
+      "codigo": "1",
+      "nombre": "Activo",
+      "padre": null,
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2",
+      "nombre": "Pasivo",
+      "padre": null,
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "3",
+      "nombre": "Patrimonio",
+      "padre": null,
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "4",
+      "nombre": "Ingresos",
+      "padre": null,
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5",
+      "nombre": "Gastos",
+      "padre": null,
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "6",
+      "nombre": "Costos de ventas",
+      "padre": null,
+      "tipo": "COSTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "11",
+      "nombre": "Disponible",
+      "padre": "1",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "13",
+      "nombre": "Deudores",
+      "padre": "1",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "14",
+      "nombre": "Inventarios",
+      "padre": "1",
+      "tipo": "INVENTARIO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "15",
+      "nombre": "Propiedades, planta y equipo",
+      "padre": "1",
+      "tipo": "ACTIVO_FIJO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "21",
+      "nombre": "Obligaciones financieras",
+      "padre": "2",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "22",
+      "nombre": "Proveedores",
+      "padre": "2",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "23",
+      "nombre": "Cuentas por pagar",
+      "padre": "2",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "24",
+      "nombre": "Impuestos, gravámenes y tasas",
+      "padre": "2",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "28",
+      "nombre": "Otros pasivos",
+      "padre": "2",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "31",
+      "nombre": "Capital social",
+      "padre": "3",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "36",
+      "nombre": "Resultados del ejercicio",
+      "padre": "3",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "37",
+      "nombre": "Resultados de ejercicios anteriores",
+      "padre": "3",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "41",
+      "nombre": "Operacionales",
+      "padre": "4",
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "42",
+      "nombre": "No operacionales",
+      "padre": "4",
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "51",
+      "nombre": "Operacionales de administración",
+      "padre": "5",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "52",
+      "nombre": "Operacionales de ventas",
+      "padre": "5",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "53",
+      "nombre": "No operacionales",
+      "padre": "5",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "54",
+      "nombre": "Impuesto de renta y complementarios",
+      "padre": "5",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "61",
+      "nombre": "Costo de ventas y de prestación de servicios",
+      "padre": "6",
+      "tipo": "COSTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1105",
+      "nombre": "Caja",
+      "padre": "11",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1110",
+      "nombre": "Bancos",
+      "padre": "11",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1120",
+      "nombre": "Cuentas de ahorro",
+      "padre": "11",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1305",
+      "nombre": "Clientes",
+      "padre": "13",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1330",
+      "nombre": "Anticipos y avances",
+      "padre": "13",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1355",
+      "nombre": "Anticipo de impuestos y saldos a favor",
+      "padre": "13",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1365",
+      "nombre": "Cuentas por cobrar a trabajadores",
+      "padre": "13",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1435",
+      "nombre": "Mercancías no fabricadas por la empresa",
+      "padre": "14",
+      "tipo": "INVENTARIO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1524",
+      "nombre": "Equipo de oficina",
+      "padre": "15",
+      "tipo": "ACTIVO_FIJO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1528",
+      "nombre": "Equipo de computación y comunicación",
+      "padre": "15",
+      "tipo": "ACTIVO_FIJO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "1592",
+      "nombre": "Depreciación acumulada",
+      "padre": "15",
+      "tipo": "ACTIVO_FIJO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2105",
+      "nombre": "Bancos nacionales",
+      "padre": "21",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2205",
+      "nombre": "Nacionales",
+      "padre": "22",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2335",
+      "nombre": "Costos y gastos por pagar",
+      "padre": "23",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2365",
+      "nombre": "Retención en la fuente",
+      "padre": "23",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2367",
+      "nombre": "Impuesto a las ventas retenido",
+      "padre": "23",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2368",
+      "nombre": "Impuesto de industria y comercio retenido",
+      "padre": "23",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2404",
+      "nombre": "De renta y complementarios",
+      "padre": "24",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2408",
+      "nombre": "Impuesto sobre las ventas por pagar",
+      "padre": "24",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2412",
+      "nombre": "Impuesto de industria y comercio",
+      "padre": "24",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "2805",
+      "nombre": "Anticipos y avances recibidos",
+      "padre": "28",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "3115",
+      "nombre": "Aportes sociales",
+      "padre": "31",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "3605",
+      "nombre": "Utilidad del ejercicio",
+      "padre": "36",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "3610",
+      "nombre": "Pérdida del ejercicio",
+      "padre": "36",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "3705",
+      "nombre": "Utilidades acumuladas",
+      "padre": "37",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "3710",
+      "nombre": "Pérdidas acumuladas",
+      "padre": "37",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "4135",
+      "nombre": "Comercio al por mayor y al por menor",
+      "padre": "41",
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "4175",
+      "nombre": "Devoluciones, rebajas y descuentos en ventas",
+      "padre": "41",
+      "tipo": "INGRESO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "4210",
+      "nombre": "Financieros",
+      "padre": "42",
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "4295",
+      "nombre": "Diversos",
+      "padre": "42",
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5105",
+      "nombre": "Gastos de personal",
+      "padre": "51",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5115",
+      "nombre": "Impuestos",
+      "padre": "51",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5120",
+      "nombre": "Arrendamientos",
+      "padre": "51",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5135",
+      "nombre": "Servicios",
+      "padre": "51",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5195",
+      "nombre": "Diversos",
+      "padre": "51",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5235",
+      "nombre": "Servicios",
+      "padre": "52",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5305",
+      "nombre": "Financieros",
+      "padre": "53",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5395",
+      "nombre": "Gastos diversos",
+      "padre": "53",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "5405",
+      "nombre": "Impuesto de renta y complementarios",
+      "padre": "54",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "6135",
+      "nombre": "Comercio al por mayor y al por menor",
+      "padre": "61",
+      "tipo": "COSTO",
+      "naturaleza": "D",
+      "imputable": false,
+      "auxiliar": null,
+      "rubro": null
+    },
+    {
+      "codigo": "110505",
+      "nombre": "Caja general",
+      "padre": "1105",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "CAJA",
+      "rubro": "B_DISP"
+    },
+    {
+      "codigo": "110510",
+      "nombre": "Cajas menores",
+      "padre": "1105",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "CAJA",
+      "rubro": "B_DISP"
+    },
+    {
+      "codigo": "111005",
+      "nombre": "Bancos, moneda nacional",
+      "padre": "1110",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "BANCOS",
+      "rubro": "B_DISP"
+    },
+    {
+      "codigo": "112005",
+      "nombre": "Cuentas de ahorro, bancos",
+      "padre": "1120",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "BANCOS",
+      "rubro": "B_DISP"
+    },
+    {
+      "codigo": "130505",
+      "nombre": "Clientes nacionales",
+      "padre": "1305",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "CLIENTES",
+      "rubro": "B_DEUD"
+    },
+    {
+      "codigo": "133005",
+      "nombre": "Anticipos a proveedores",
+      "padre": "1330",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "ANTPROV",
+      "rubro": "B_DEUD"
+    },
+    {
+      "codigo": "135515",
+      "nombre": "Retención en la fuente a favor",
+      "padre": "1355",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "RETFAVOR",
+      "rubro": "B_DEUD"
+    },
+    {
+      "codigo": "135517",
+      "nombre": "Impuesto a las ventas retenido a favor",
+      "padre": "1355",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "RETFAVOR",
+      "rubro": "B_DEUD"
+    },
+    {
+      "codigo": "135518",
+      "nombre": "ICA retenido a favor",
+      "padre": "1355",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "RETFAVOR",
+      "rubro": "B_DEUD"
+    },
+    {
+      "codigo": "136595",
+      "nombre": "Otros (préstamos a empleados)",
+      "padre": "1365",
+      "tipo": "ACTIVO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "EMPLEADOS",
+      "rubro": "B_DEUD"
+    },
+    {
+      "codigo": "143505",
+      "nombre": "Mercancías no fabricadas por la empresa",
+      "padre": "1435",
+      "tipo": "INVENTARIO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "INVENTARIO",
+      "rubro": "B_INV"
+    },
+    {
+      "codigo": "152405",
+      "nombre": "Muebles y enseres",
+      "padre": "1524",
+      "tipo": "ACTIVO_FIJO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "ACTFIJO",
+      "rubro": "B_PPE"
+    },
+    {
+      "codigo": "152805",
+      "nombre": "Equipo de procesamiento de datos",
+      "padre": "1528",
+      "tipo": "ACTIVO_FIJO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "ACTFIJO",
+      "rubro": "B_PPE"
+    },
+    {
+      "codigo": "159215",
+      "nombre": "Depreciación acumulada equipo de oficina",
+      "padre": "1592",
+      "tipo": "ACTIVO_FIJO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "ACTFIJO",
+      "rubro": "B_PPE"
+    },
+    {
+      "codigo": "159220",
+      "nombre": "Depreciación acumulada equipo de computación",
+      "padre": "1592",
+      "tipo": "ACTIVO_FIJO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "ACTFIJO",
+      "rubro": "B_PPE"
+    },
+    {
+      "codigo": "210510",
+      "nombre": "Obligaciones financieras, pagarés",
+      "padre": "2105",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "ACREEDORES",
+      "rubro": "B_OBLF"
+    },
+    {
+      "codigo": "220505",
+      "nombre": "Proveedores nacionales",
+      "padre": "2205",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "PROVEEDORES",
+      "rubro": "B_PROV"
+    },
+    {
+      "codigo": "233595",
+      "nombre": "Otros costos y gastos por pagar",
+      "padre": "2335",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "ACREEDORES",
+      "rubro": "B_PROV"
+    },
+    {
+      "codigo": "236515",
+      "nombre": "Retención en la fuente, honorarios",
+      "padre": "2365",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "RETPAGAR",
+      "rubro": "B_IMP"
+    },
+    {
+      "codigo": "236525",
+      "nombre": "Retención en la fuente, servicios",
+      "padre": "2365",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "RETPAGAR",
+      "rubro": "B_IMP"
+    },
+    {
+      "codigo": "236540",
+      "nombre": "Retención en la fuente, compras",
+      "padre": "2365",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "RETPAGAR",
+      "rubro": "B_IMP"
+    },
+    {
+      "codigo": "236705",
+      "nombre": "Impuesto a las ventas retenido",
+      "padre": "2367",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "RETPAGAR",
+      "rubro": "B_IMP"
+    },
+    {
+      "codigo": "236810",
+      "nombre": "ICA retenido",
+      "padre": "2368",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "RETPAGAR",
+      "rubro": "B_IMP"
+    },
+    {
+      "codigo": "240405",
+      "nombre": "Impuesto de renta, vigencia corriente",
+      "padre": "2404",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "IMPUESTOS",
+      "rubro": "B_IMP"
+    },
+    {
+      "codigo": "240805",
+      "nombre": "IVA generado",
+      "padre": "2408",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "IMPUESTOS",
+      "rubro": "B_IMP"
+    },
+    {
+      "codigo": "240810",
+      "nombre": "IVA descontable",
+      "padre": "2408",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "IMPUESTOS",
+      "rubro": "B_IMP"
+    },
+    {
+      "codigo": "241205",
+      "nombre": "Impuesto de industria y comercio",
+      "padre": "2412",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "IMPUESTOS",
+      "rubro": "B_IMP"
+    },
+    {
+      "codigo": "280505",
+      "nombre": "Anticipos de clientes",
+      "padre": "2805",
+      "tipo": "PASIVO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "ANTCLI",
+      "rubro": "B_OTPAS"
+    },
+    {
+      "codigo": "311505",
+      "nombre": "Cuotas o partes de interés social",
+      "padre": "3115",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "PATRIMONIO",
+      "rubro": "B_PAT"
+    },
+    {
+      "codigo": "360505",
+      "nombre": "Utilidad del ejercicio",
+      "padre": "3605",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "PATRIMONIO",
+      "rubro": "B_PAT"
+    },
+    {
+      "codigo": "361005",
+      "nombre": "Pérdida del ejercicio",
+      "padre": "3610",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "PATRIMONIO",
+      "rubro": "B_PAT"
+    },
+    {
+      "codigo": "370505",
+      "nombre": "Utilidades acumuladas",
+      "padre": "3705",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "PATRIMONIO",
+      "rubro": "B_PAT"
+    },
+    {
+      "codigo": "371005",
+      "nombre": "Pérdidas acumuladas",
+      "padre": "3710",
+      "tipo": "PATRIMONIO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "PATRIMONIO",
+      "rubro": "B_PAT"
+    },
+    {
+      "codigo": "413595",
+      "nombre": "Venta de mercancías",
+      "padre": "4135",
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "INGCOSTO",
+      "rubro": "R_ING"
+    },
+    {
+      "codigo": "417505",
+      "nombre": "Devoluciones en ventas",
+      "padre": "4175",
+      "tipo": "INGRESO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "INGCOSTO",
+      "rubro": "R_DEV"
+    },
+    {
+      "codigo": "417510",
+      "nombre": "Descuentos en ventas",
+      "padre": "4175",
+      "tipo": "INGRESO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "INGCOSTO",
+      "rubro": "R_DEV"
+    },
+    {
+      "codigo": "421005",
+      "nombre": "Ingresos financieros, intereses",
+      "padre": "4210",
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "INGCOSTO",
+      "rubro": "R_OING"
+    },
+    {
+      "codigo": "429581",
+      "nombre": "Ajuste al peso",
+      "padre": "4295",
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "INGCOSTO",
+      "rubro": "R_OING"
+    },
+    {
+      "codigo": "429595",
+      "nombre": "Otros ingresos (sobrantes de inventario)",
+      "padre": "4295",
+      "tipo": "INGRESO",
+      "naturaleza": "C",
+      "imputable": true,
+      "auxiliar": "INGCOSTO",
+      "rubro": "R_OING"
+    },
+    {
+      "codigo": "510506",
+      "nombre": "Sueldos",
+      "padre": "5105",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_GADM"
+    },
+    {
+      "codigo": "511505",
+      "nombre": "Impuesto de industria y comercio",
+      "padre": "5115",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_GADM"
+    },
+    {
+      "codigo": "512010",
+      "nombre": "Arrendamientos, construcciones y edificaciones",
+      "padre": "5120",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_GADM"
+    },
+    {
+      "codigo": "513525",
+      "nombre": "Acueducto y alcantarillado",
+      "padre": "5135",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_GADM"
+    },
+    {
+      "codigo": "513530",
+      "nombre": "Energía electrica",
+      "padre": "5135",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_GADM"
+    },
+    {
+      "codigo": "513535",
+      "nombre": "Teléfono",
+      "padre": "5135",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_GADM"
+    },
+    {
+      "codigo": "519595",
+      "nombre": "Gastos diversos (incluye faltantes de inventario)",
+      "padre": "5195",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_GADM"
+    },
+    {
+      "codigo": "523595",
+      "nombre": "Servicios, gastos de ventas",
+      "padre": "5235",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_GVTA"
+    },
+    {
+      "codigo": "530505",
+      "nombre": "Gastos bancarios",
+      "padre": "5305",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_OGAS"
+    },
+    {
+      "codigo": "530520",
+      "nombre": "Intereses",
+      "padre": "5305",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_OGAS"
+    },
+    {
+      "codigo": "530595",
+      "nombre": "Otros gastos financieros (incluye gravamen financiero)",
+      "padre": "5305",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_OGAS"
+    },
+    {
+      "codigo": "539595",
+      "nombre": "Gastos diversos no operacionales",
+      "padre": "5395",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_OGAS"
+    },
+    {
+      "codigo": "540505",
+      "nombre": "Impuesto de renta y complementarios",
+      "padre": "5405",
+      "tipo": "GASTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "GASTOS",
+      "rubro": "R_RENTA"
+    },
+    {
+      "codigo": "613595",
+      "nombre": "Costo de mercancía vendida",
+      "padre": "6135",
+      "tipo": "COSTO",
+      "naturaleza": "D",
+      "imputable": true,
+      "auxiliar": "INGCOSTO",
+      "rubro": "R_COSTO"
+    }
+  ],
+  "tipos_comprobante": [
+    {
+      "codigo": "FV",
+      "nombre": "Factura de venta",
+      "origen": "SISTEMA",
+      "documento_sistema": "Factura",
+      "permite_manual": false
+    },
+    {
+      "codigo": "NC",
+      "nombre": "Nota crédito de venta",
+      "origen": "SISTEMA",
+      "documento_sistema": "NCredito",
+      "permite_manual": false
+    },
+    {
+      "codigo": "FC",
+      "nombre": "Compra",
+      "origen": "SISTEMA",
+      "documento_sistema": "compra",
+      "permite_manual": false
+    },
+    {
+      "codigo": "DC",
+      "nombre": "Devolución de compra",
+      "origen": "SISTEMA",
+      "documento_sistema": "devolucion",
+      "permite_manual": false
+    },
+    {
+      "codigo": "RC",
+      "nombre": "Recibo de caja",
+      "origen": "SISTEMA",
+      "documento_sistema": null,
+      "permite_manual": false
+    },
+    {
+      "codigo": "CE",
+      "nombre": "Comprobante de egreso",
+      "origen": "SISTEMA",
+      "documento_sistema": null,
+      "permite_manual": false
+    },
+    {
+      "codigo": "AJ",
+      "nombre": "Ajuste de inventario",
+      "origen": "SISTEMA",
+      "documento_sistema": "ajuste",
+      "permite_manual": false
+    },
+    {
+      "codigo": "CT",
+      "nombre": "Cierre de turno",
+      "origen": "SISTEMA",
+      "documento_sistema": "CierreTurno",
+      "permite_manual": false
+    },
+    {
+      "codigo": "TR",
+      "nombre": "Traslado de caja o banco",
+      "origen": "SISTEMA",
+      "documento_sistema": null,
+      "permite_manual": false
+    },
+    {
+      "codigo": "PR",
+      "nombre": "Préstamo a cliente",
+      "origen": "SISTEMA",
+      "documento_sistema": "Prestamo",
+      "permite_manual": false
+    },
+    {
+      "codigo": "MN",
+      "nombre": "Asiento manual",
+      "origen": "MANUAL",
+      "documento_sistema": null,
+      "permite_manual": true
+    },
+    {
+      "codigo": "AP",
+      "nombre": "Apertura (saldos iniciales)",
+      "origen": "MANUAL",
+      "documento_sistema": null,
+      "permite_manual": true
+    },
+    {
+      "codigo": "CJ",
+      "nombre": "Cierre de ejercicio",
+      "origen": "SISTEMA",
+      "documento_sistema": "CierreEjercicio",
+      "permite_manual": false
+    }
+  ],
+  "grupos": [
+    {
+      "codigo": "MERC",
+      "nombre": "Mercancía",
+      "cuenta_inventario": "143505",
+      "cuenta_ingreso": "413595",
+      "cuenta_costo": "613595",
+      "cuenta_devolucion_venta": "417505",
+      "cuenta_gasto": null
+    },
+    {
+      "codigo": "SERV",
+      "nombre": "Servicios",
+      "cuenta_inventario": null,
+      "cuenta_ingreso": "413595",
+      "cuenta_costo": null,
+      "cuenta_devolucion_venta": "417505",
+      "cuenta_gasto": "519595"
+    }
+  ]
+}
