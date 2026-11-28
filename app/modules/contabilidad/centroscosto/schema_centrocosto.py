@@ -10,7 +10,7 @@ class CentroCostoBase(BaseModel):
     codigo: str = Field(alias="codigo", min_length=1, max_length=15)
     nombre: str = Field(alias="nombre", min_length=1, max_length=100)
     id_padre: Optional[int] = Field(None, alias="idPadre")
-    imputable: Optional[bool] = Field(None, alias="imputable")
+    imputable: bool = Field(True, alias="imputable")
     id_sucursal: Optional[int] = Field(None, alias="idSucursal")
     activo: bool = Field(True, alias="activo")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")

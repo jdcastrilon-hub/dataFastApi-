@@ -22,8 +22,11 @@ class AgregarFormularioRequest(BaseModel):
     icono: Optional[str] = Field(None, description="Nombre del icono Material (opcional)")
     orden: int = Field(99, description="Orden dentro de su nivel")
     visible: bool = Field(True, description="False para formularios que no deben aparecer como item propio en el sidebar")
+    permite_favorito: bool = Field(True, alias="permiteFavorito",
+                                   description="False en monitores y reportes: no admiten acceso rapido")
     acciones: List[str] = Field(default_factory=lambda: list(ACCIONES_POR_DEFECTO),
-                                 description="Codigos de md_permisos a habilitar para este formulario")
+                                 description="Codigos de md_permisos a habilitar para este formulario. Si es visible debe "
+                                             "incluir VER; si se omite se crean las cinco (una lista vacia se rechaza)")
 
     class Config:
         populate_by_name = True
@@ -36,6 +39,7 @@ class MenuResponse(BaseModel):
     ruta: Optional[str] = None
     icono: Optional[str] = None
     es_contenedor: bool
+    permite_favorito: bool = True
 
     children: List["MenuResponse"] = Field(default_factory=list)
 

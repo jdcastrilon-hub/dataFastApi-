@@ -107,6 +107,52 @@ class ArqueoCreate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+# --- Datos resueltos para imprimir la tirilla del cierre ---
+class ImpresionCierreMedio(BaseModel):
+    medio: str
+    importe: Decimal
+
+
+class ImpresionCierreMovimiento(BaseModel):
+    concepto: str
+    # Con su signo: ingreso positivo, gasto negativo
+    importe: Decimal
+    observacion: Optional[str] = None
+
+
+class CierreImpresion(BaseModel):
+    id_trans: int = Field(alias="idTrans")
+    id_turno: int = Field(alias="idTurno")
+    numero_turno: int = Field(alias="numeroTurno")
+    id_sucursal: int = Field(alias="idSucursal")
+    nom_caja: str = Field(alias="nomCaja")
+    # Nombre y usuario de quien tenia el turno
+    cajero: str
+    usuario: str
+    # Quien guardo el cierre (None en cierres sin ese dato)
+    cerrado_por: Optional[str] = Field(None, alias="cerradoPor")
+    # Hora local (America/Bogota)
+    fecha_apertura: datetime = Field(alias="fechaApertura")
+    fecha_cierre: datetime = Field(alias="fechaCierre")
+    observacion: Optional[str] = None
+    facturas: int
+    vendido: Decimal
+    medios: List[ImpresionCierreMedio]
+    base_apertura: Decimal = Field(alias="baseApertura")
+    efectivo_ventas: Decimal = Field(alias="efectivoVentas")
+    movimientos_caja: Decimal = Field(alias="movimientosCaja")
+    # Detalle de ese neto: un renglon por movimiento de caja
+    movimientos: List[ImpresionCierreMovimiento] = Field(default=[])
+    efectivo_sistema: Decimal = Field(alias="efectivoSistema")
+    # Arqueo ciego; None en cierres anteriores al arqueo
+    efectivo_contado: Optional[Decimal] = Field(None, alias="efectivoContado")
+    descuadre: Decimal
+    devoluciones_valor: Decimal = Field(alias="devolucionesValor")
+    devoluciones_cantidad: int = Field(alias="devolucionesCantidad")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
 # --- Paginacion (lista de cierres ya realizados) ---
 class CierrePaginacion(BaseModel):
     id_trans: int = Field(alias="IdTrans")

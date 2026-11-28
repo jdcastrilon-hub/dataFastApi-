@@ -22,7 +22,7 @@ class EmpresaListaCombo(BaseModel):
 #Esquema empresas con lista de negocios
 class EmpresaListaByNegocios(BaseModel):
     id_emp: int = Field(alias="id_emp") 
-    nom_emp: str = Field(alias="nomEmp", max_length=20)
+    nom_emp: str = Field(alias="nomEmp", max_length=50)
     razon_social: str = Field(alias="razonSocial", max_length=80)
     negocios: List[ListaNegocios] = Field(default=[], alias="negocios")
    
@@ -34,7 +34,7 @@ class EmpresaListaByNegocios(BaseModel):
 class ListaNegocios(BaseModel):
     id: Optional[int] = Field(alias="id")
     cod_negocio:  str = Field(alias="codNegocio", max_length=20)
-    nom_negocio:  str = Field(alias="nomNegocio", max_length=20)
+    nom_negocio:  str = Field(alias="nomNegocio", max_length=100)
 
     model_config = ConfigDict(
         from_attributes=True,

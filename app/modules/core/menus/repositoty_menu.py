@@ -118,6 +118,19 @@ def obtener_menu(db: Session, id_usuario: int, id_emp: int):
 def agregar_formulario_menu(db: Session, obj: schema_menu.AgregarFormularioRequest):
     acciones = [a.strip().upper() for a in obj.acciones if a.strip()]
 
+    # Sin acciones el formulario no sale en la matriz de permisos y solo lo ve el superadmin. Un formulario
+    # visible sin VER se podria asignar a un rol pero nunca apareceria en su menu (ver _ids_menu_visibles);
+    # los ocultos si pueden no tenerlo: algunos solo guardan el permiso de una accion (ej. CON_CIERRE, EDITAR).
+    if not acciones:
+        raise HTTPException(
+            status_code=400,
+            detail="El formulario necesita al menos una accion: sin acciones no se puede asignar a ningun rol "
+                   "(si omites 'acciones' se crean las cinco).")
+    if obj.visible and "VER" not in acciones:
+        raise HTTPException(
+            status_code=400,
+            detail="Un formulario visible debe incluir la accion VER: sin ella no aparece en el menu de ningun rol.")
+
     encontrados = {
         row.codigo: row.id_permiso
         for row in db.query(Permiso).filter(Permiso.codigo.in_(acciones)).all()
@@ -136,7 +149,8 @@ def agregar_formulario_menu(db: Session, obj: schema_menu.AgregarFormularioReque
         orden=obj.orden,
         visible=obj.visible,
         activo=True,
-        es_contenedor=False
+        es_contenedor=False,
+        permite_favorito=obj.permite_favorito
     )
     db.add(db_menu)
     db.flush()

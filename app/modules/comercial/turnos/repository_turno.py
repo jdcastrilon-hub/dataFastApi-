@@ -173,6 +173,45 @@ def create_turno(db: Session, obj: squema_turno.TurnoCreate, id_emp: int, id_usu
     db.refresh(db_turno)
     return db_turno
 
+MENSAJE_TURNO_EN_CIERRE_PROPIO = (
+    "Tu turno está en proceso de cierre: no puedes registrar ni modificar facturas POS, notas crédito "
+    "ni movimientos de caja. Termina el cierre del turno.")
+
+
+def validar_operacion_turno(db: Session, id_emp: int, usuario: str, ids_turno: list[int | None]) -> None:
+    """Control de caja de factura POS, nota credito y movimiento de caja (venta directa NO pasa por aqui).
+    Un turno esta "en cierre" desde que se registra el arqueo ("Comparar"): sigue abierto pero con imp_arqueo.
+      1. Quien tiene su turno en cierre no puede operar (la nota credito no se liga a ningun turno).
+      2. Nadie puede operar sobre un turno cerrado o en cierre (ids_turno: el actual y el nuevo; None se ignora).
+    Debe llamarse DENTRO de la transaccion que graba: FOR SHARE retiene la fila del turno hasta el commit, asi
+    un "Comparar" simultaneo espera a que la operacion termine (y queda incluida en el cuadre) o, si el arqueo
+    entro primero, aqui ya se lee y se rechaza. Varias ventas a la vez no se bloquean entre si."""
+    propio = db.execute(text("""
+        SELECT imp_arqueo FROM t_abrirturno
+        WHERE id_emp = :id_emp AND usuario = :usuario AND status = true
+        FOR SHARE
+    """), {"id_emp": id_emp, "usuario": usuario}).first()
+    if propio is not None and propio.imp_arqueo is not None:
+        raise HTTPException(status_code=400, detail=MENSAJE_TURNO_EN_CIERRE_PROPIO)
+
+    for id_turno in sorted({i for i in ids_turno if i}):
+        turno = db.execute(text("""
+            SELECT status, imp_arqueo FROM t_abrirturno
+            WHERE id = :id_turno AND id_emp = :id_emp
+            FOR SHARE
+        """), {"id_turno": id_turno, "id_emp": id_emp}).first()
+        if turno is None:
+            raise HTTPException(status_code=404, detail="Turno no encontrado")
+        if not turno.status:
+            raise HTTPException(
+                status_code=400,
+                detail="Este turno ya está cerrado: no se pueden registrar ni modificar operaciones en él.")
+        if turno.imp_arqueo is not None:
+            raise HTTPException(
+                status_code=400,
+                detail="Ese turno está en proceso de cierre: no se pueden registrar ni modificar operaciones en él.")
+
+
 def validar_turnoxusuario(db: Session, usuario: str, id_emp: int):
     # 1. Buscamos directamente el registro del turno abierto del usuario EN LA
     # EMPRESA ACTIVA (un turno abierto en otra empresa no cuenta ni se mezcla).
@@ -220,6 +259,8 @@ def validar_turnoxusuario(db: Session, usuario: str, id_emp: int):
                 },
             "mediopago":mediopago,
             "turnoVencido": turno_vencido,
+            # Ya se registro el arqueo ("Comparar"): no admite mas facturas POS, notas ni movimientos
+            "enCierre": turno.imp_arqueo is not None,
             "horasTranscurridas": round(horas_transcurridas, 1) if horas_transcurridas is not None else None,
             "horasLimite": turno.caja.horas_turno
         }

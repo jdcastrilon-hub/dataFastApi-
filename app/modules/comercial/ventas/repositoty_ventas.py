@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import String, cast, desc, func, or_, text
+from sqlalchemy import String, cast, desc, false, func, or_, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session , joinedload
 
@@ -11,18 +11,36 @@ from app.core.numeradores import repository_numerador
 from app.exceptions import TransaccionValidationError
 from app.modules.comercial.clientes import model_cliente
 from app.modules.comercial.documentos import repository_docum
+from app.modules.comercial.turnos import model_turno, repository_turno
 from app.modules.stock.articulos import repository_articulos
 from . import models_ventas, schema_ventas
 
 
 #Paginacion
-def get_ventas_paginated(db: Session, page: int, size: int, idempresa: int, texto: str = None, vista: str = None):
+def get_turno_abierto_usuario(db: Session, usuario: str, id_emp: int):
+    """Turno abierto del usuario en la empresa activa (como maximo hay uno), con su caja; None si no tiene."""
+    return db.query(model_turno.TAbrirTurno).options(joinedload(model_turno.TAbrirTurno.caja)).filter(
+        model_turno.TAbrirTurno.status == True,
+        model_turno.TAbrirTurno.id_emp == id_emp,
+        model_turno.TAbrirTurno.usuario == usuario).first()
+
+
+def get_ventas_paginated(db: Session, page: int, size: int, idempresa: int, usuario: str, texto: str = None, vista: str = None):
     query = db.query(models_ventas.Factura).filter(models_ventas.Factura.id_emp == idempresa)
 
     # venta-directa y venta-pos comparten tabla (t_facturas) pero son pantallas
     # distintas - se distinguen por el campo 'vista' ('VentaDirect'/'VentaPOS').
-    if vista:
+    turno = None
+    if vista == "VentaDirect":
         query = query.filter(models_ventas.Factura.vista == vista)
+    else:
+        # Listado POS: cada usuario (sin excepciones) ve SOLO las facturas de su turno abierto; sin turno
+        # no ve ninguna. Sin "vista" se trata igual, para que omitir el parametro no salte la regla.
+        # El historico completo se consulta en los reportes de ventas.
+        turno = get_turno_abierto_usuario(db, usuario, idempresa)
+        query = query.filter(
+            models_ventas.Factura.vista == "VentaPOS",
+            models_ventas.Factura.id_turno == turno.id if turno else false())
 
     # Filtro de busqueda por nro. de documento o nombre del cliente
     if texto:
@@ -55,12 +73,15 @@ def get_ventas_paginated(db: Session, page: int, size: int, idempresa: int, text
         "totalElements": total_records,
         "totalPages": total_pages,
         "number": page,
-        "size": size
+        "size": size,
+        # Turno al que se limito el listado POS (None en venta directa o si el usuario no tiene turno)
+        "turnoAbierto": {"idTurno": turno.id, "nomCaja": turno.caja.nom_caja, "fecDoc": turno.fec_doc,
+                         "enCierre": turno.imp_arqueo is not None} if turno else None
     }
 
 # Obtener una venta por ID
 def get_venta_by_id(db: Session, id_trans: int, id_emp: int):
-    return db.query(models_ventas.Factura).filter(
+    venta = db.query(models_ventas.Factura).filter(
         models_ventas.Factura.id_trans == id_trans,
         models_ventas.Factura.id_emp == id_emp
     ).options(
@@ -69,6 +90,15 @@ def get_venta_by_id(db: Session, id_trans: int, id_emp: int):
         joinedload(models_ventas.Factura.detalles),
         joinedload(models_ventas.Factura.detalles_pago).joinedload(models_ventas.FacturaMedioPago.mediopago)
     ).first()
+    if venta is not None and venta.detalles:
+        # maneja_inventario = false marca las lineas de servicio: el formulario no les pide ni valida stock
+        servicios = {r[0] for r in db.execute(text("""
+            SELECT a.id_articulo FROM m_articulos a JOIN m_tiposervicio t ON t.id = a.id_tiposervicio
+            WHERE a.id_articulo = ANY(:ids) AND NOT t.maneja_inventario"""),
+            {"ids": [d.id_articulo for d in venta.detalles]})}
+        for d in venta.detalles:
+            d.maneja_inventario = d.id_articulo not in servicios
+    return venta
 
 def _validar_detalles_pago(obj: schema_ventas.ventaCreate):
     """La suma de las lineas de pago (uno o varios medios) debe cuadrar
@@ -90,6 +120,26 @@ def _validar_detalles_pago(obj: schema_ventas.ventaCreate):
             status_code=400,
             detail=f"Lo recibido (${obj.imp_ingreso}) menos el vuelto (${obj.imp_vuelto}) no coincide con el total de la venta (${obj.imp_total})."
         )
+
+def _validar_articulos_activos(db: Session, obj: schema_ventas.ventaCreate, id_trans: int | None = None) -> None:
+    """No se vende un articulo marcado inactivo (m_articulos.activo_comercial = false, "Activo" en el maestro).
+    La busqueda de venta ya no lo ofrece; esto no se puede saltar llamando la API. Al editar una venta
+    (id_trans) se aceptan los articulos que ya estaban en ella, aunque hoy esten inactivos: no se bloquea
+    corregir una venta antigua."""
+    articulos = {d.id_articulo for d in obj.detalles}
+    if id_trans is not None:
+        articulos -= {r[0] for r in db.execute(
+            text("SELECT id_articulo FROM td_facturas WHERE id_trans = :t"), {"t": id_trans})}
+    if not articulos:
+        return
+    inactivos = [r.cod_articulo for r in db.execute(
+        text("SELECT cod_articulo FROM m_articulos WHERE id_articulo = ANY(:ids) AND id_emp = :id_emp AND NOT activo_comercial ORDER BY cod_articulo"),
+        {"ids": list(articulos), "id_emp": obj.id_emp}).all()]
+    if inactivos:
+        raise HTTPException(
+            status_code=400,
+            detail=f"El articulo {', '.join(inactivos)} esta inactivo y no se puede vender. Quitalo de la venta o activalo en el maestro.")
+
 
 def _validar_lotes_venta(db: Session, obj: schema_ventas.ventaCreate, id_trans: int | None = None) -> None:
     """El control de stock general es por articulo/bodega, no por lote: sin esto se podia vender
@@ -143,6 +193,12 @@ def _validar_lotes_venta(db: Session, obj: schema_ventas.ventaCreate, id_trans: 
                        f"(pediste {cantidad}). Agrega otra línea con otro lote.")
 
 
+def _validar_turno_pos(db: Session, id_emp: int, usuario: str, ids_turno: list, id_turno_nuevo: int | None) -> None:
+    if not id_turno_nuevo:
+        raise HTTPException(status_code=400, detail="La factura POS necesita un turno abierto.")
+    repository_turno.validar_operacion_turno(db, id_emp, usuario, ids_turno)
+
+
 def _misma_venta(existente: models_ventas.Factura, obj: schema_ventas.ventaCreate) -> None:
     """El codigo ya pertenece a una venta: solo es un reenvio si es la MISMA venta. Si el
     contenido cambio (p. ej. el formulario no se reinicio tras guardar y se armo otra
@@ -156,7 +212,8 @@ def _misma_venta(existente: models_ventas.Factura, obj: schema_ventas.ventaCreat
 
 #Crear venta. Devuelve (venta, repetida): repetida=True si el codigo unico ya tenia una venta
 #(doble clic, reenvio tras perder la respuesta) y entonces NO se crea nada nuevo.
-def create_venta(db: Session, obj: schema_ventas.ventaCreate) :
+# usuario_pos: usuario del token cuando es una factura POS (aplica el control de turno); None en venta directa.
+def create_venta(db: Session, obj: schema_ventas.ventaCreate, usuario_pos: str | None = None) :
     _validar_detalles_pago(obj)
     try:
         # Idempotencia: el codigo lo emitio el servidor al abrir la pantalla. El candado
@@ -170,6 +227,11 @@ def create_venta(db: Session, obj: schema_ventas.ventaCreate) :
             db.rollback()  # no hay nada que guardar: libera el candado de inmediato
             return existente, True
 
+        # Despues de la idempotencia: reenviar una venta ya guardada la sigue devolviendo.
+        if usuario_pos is not None:
+            _validar_turno_pos(db, obj.id_emp, usuario_pos, [obj.id_turno], obj.id_turno)
+
+        _validar_articulos_activos(db, obj)
         _validar_lotes_venta(db, obj)
 
         # Convertimos la lista de objetos LogEntry a una lista de diccionarios
@@ -277,7 +339,7 @@ def create_venta(db: Session, obj: schema_ventas.ventaCreate) :
 # Actualizar venta (misma limitacion conocida que update_compra: no revierte el
 # impacto en stock/costos de la version anterior antes de volver a llamar al SP,
 # ver project_data_comercial_module / project_data_crud_template).
-def update_venta(db: Session, id_trans: int, id_emp: int, obj: schema_ventas.ventaCreate):
+def update_venta(db: Session, id_trans: int, id_emp: int, obj: schema_ventas.ventaCreate, usuario: str):
     _validar_detalles_pago(obj)
     try:
         bd_venta = db.query(models_ventas.Factura).filter(
@@ -287,6 +349,10 @@ def update_venta(db: Session, id_trans: int, id_emp: int, obj: schema_ventas.ven
         if not bd_venta:
             raise HTTPException(status_code=404, detail="Venta no encontrada")
 
+        # La vista guardada (no la que mande el cliente) decide: en POS se validan el turno actual y el nuevo.
+        if bd_venta.vista == "VentaPOS":
+            _validar_turno_pos(db, id_emp, usuario, [bd_venta.id_turno, obj.id_turno], obj.id_turno)
+
         # Si la factura ya se envio (o se esta enviando) como factura electronica no se puede editar: la
         # correccion es una nota credito. El bloqueo de la fila evita que el envio la tome a mitad de la edicion.
         cola = db.query(FacturaElectronica).filter(
@@ -295,6 +361,7 @@ def update_venta(db: Session, id_trans: int, id_emp: int, obj: schema_ventas.ven
         if motivo:
             raise HTTPException(status_code=400, detail=motivo)
 
+        _validar_articulos_activos(db, obj, id_trans)
         _validar_lotes_venta(db, obj, id_trans)
 
         bd_venta.id_cliente = obj.id_cliente
@@ -442,7 +509,7 @@ def consultar_stock_precio_lote(db: Session, cadena: str, id_bodega: int, id_est
     lista de precios con lineas ya cargadas en la grilla."""
     try:
         query = text("""
-            SELECT idarticulo, idcodbarra, stock, precio, idimpuesto, porcentaje
+            SELECT idarticulo, idcodbarra, stock, precio, idimpuesto, porcentaje, maneja_inventario
             FROM public.ventas_obtener_stock_precio_masivo(:cadena, :bodega, :estado, :lista)
         """)
 
@@ -460,7 +527,8 @@ def consultar_stock_precio_lote(db: Session, cadena: str, id_bodega: int, id_est
                 "stock": row.stock,
                 "precio": float(row.precio),
                 "idimpuesto": row.idimpuesto,
-                "porcentaje": float(row.porcentaje)
+                "porcentaje": float(row.porcentaje),
+                "maneja_inventario": row.maneja_inventario
             }
             for row in result
         ]

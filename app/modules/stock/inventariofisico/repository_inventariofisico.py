@@ -31,7 +31,7 @@ _SQL_LINEAS = """
       AND A.maneja_lote = false
       AND A.id_subcategoria = ANY(:subs)
       AND (CAST(:id_negocio AS integer) IS NULL OR A.id_negocio = :id_negocio)
-      AND (COALESCE(S.cantidad, 0) <> 0 OR (:incluir AND CB.estado AND A.activo_stock))
+      AND (COALESCE(S.cantidad, 0) <> 0 OR (:incluir AND CB.estado AND A.id_tiposervicio IN (SELECT TS.id FROM m_tiposervicio TS WHERE TS.maneja_inventario)))
     UNION ALL
     SELECT A.id_articulo, SL.id_codbarra, SL.id_lote, A.id_subcategoria, SL.cantidad
     FROM s_stkbodegaxlote SL
@@ -49,7 +49,7 @@ _SQL_LINEAS = """
     WHERE :incluir
       AND A.id_emp = :id_emp
       AND A.maneja_lote = true
-      AND CB.estado AND A.activo_stock
+      AND CB.estado AND A.id_tiposervicio IN (SELECT TS.id FROM m_tiposervicio TS WHERE TS.maneja_inventario)
       AND A.id_subcategoria = ANY(:subs)
       AND (CAST(:id_negocio AS integer) IS NULL OR A.id_negocio = :id_negocio)
       AND NOT EXISTS (

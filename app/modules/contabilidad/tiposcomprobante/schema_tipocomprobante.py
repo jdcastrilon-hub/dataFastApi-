@@ -11,7 +11,7 @@ class TipoComprobanteBase(BaseModel):
     nombre: str = Field(alias="nombre", min_length=1, max_length=80)
     origen: Literal['SISTEMA', 'MANUAL'] = Field('MANUAL', alias="origen")
     documento_sistema: Optional[str] = Field(None, alias="documentoSistema", max_length=16)
-    permite_manual: Optional[bool] = Field(None, alias="permiteManual")
+    permite_manual: bool = Field(False, alias="permiteManual")
     activo: bool = Field(True, alias="activo")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
     logs: List[LogEntry] = Field(default_factory=list)

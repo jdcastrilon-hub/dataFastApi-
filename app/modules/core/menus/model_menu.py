@@ -23,3 +23,5 @@ class Menu(Base):
     visible = Column(Boolean, nullable=False, default=True)
     activo = Column(Boolean, nullable=False, default=True)
     es_contenedor = Column(Boolean, nullable=False, default=False)
+    # False en monitores y reportes: no se pueden marcar como acceso rapido
+    permite_favorito = Column(Boolean, nullable=False, default=True)

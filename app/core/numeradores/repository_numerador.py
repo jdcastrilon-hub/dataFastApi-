@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 
-def siguiente_numerador(db: Session, id_emp: int, codigo: str) -> Optional[int]:
+def siguiente_numerador(db: Session, id_emp: int, codigo: str, prefijo_inicial: str = "", longitud_inicial: int = 6) -> Optional[int]:
     """
     Devuelve el siguiente consecutivo para (id_emp, codigo), creando la fila la
     primera vez que se pide ese numerador para esa empresa.
@@ -18,12 +18,13 @@ def siguiente_numerador(db: Session, id_emp: int, codigo: str) -> Optional[int]:
     sistema en otros módulos): si la operación que pidió el número falla después,
     el consecutivo queda con un salto, pero nunca se repite ni bloquea a otro usuario.
     """
-    # 1. Aseguramos que la fila exista (primera vez que se pide este numerador para la empresa)
+    # 1. Aseguramos que la fila exista (primera vez que se pide este numerador para la empresa).
+    #    El prefijo y la longitud iniciales solo se usan al crear la fila; despues manda lo guardado.
     db.execute(text("""
-        INSERT INTO md_numeradores (id_emp, codigo, ultimo_valor, requiere_consecutivo)
-        VALUES (:id_emp, :codigo, 0, true)
+        INSERT INTO md_numeradores (id_emp, codigo, ultimo_valor, requiere_consecutivo, prefijo, longitud)
+        VALUES (:id_emp, :codigo, 0, true, :prefijo, :longitud)
         ON CONFLICT (id_emp, codigo) DO NOTHING
-    """), {"id_emp": id_emp, "codigo": codigo})
+    """), {"id_emp": id_emp, "codigo": codigo, "prefijo": prefijo_inicial, "longitud": longitud_inicial})
     db.commit()
 
     # 2. Verificamos si esta empresa/tipo debe respetar el consecutivo
@@ -45,6 +46,26 @@ def siguiente_numerador(db: Session, id_emp: int, codigo: str) -> Optional[int]:
     db.commit()
 
     return nuevo_valor
+
+
+def siguiente_numerador_en_transaccion(db: Session, id_emp: int, codigo: str) -> int:
+    """
+    Igual que siguiente_numerador, pero SIN commit: el numero se toma dentro de la transaccion de quien llama.
+    Si el guardado falla despues, todo se deshace (tambien el numero) y el consecutivo NO queda con saltos.
+    A cambio, la fila del numerador queda bloqueada hasta el commit/rollback: dos guardados simultaneos del
+    mismo tipo se hacen cola (la transaccion es corta). Pensado para los comprobantes contables, cuyo
+    consecutivo no puede tener saltos. Ignora "requiere_consecutivo": aqui el numero siempre es automatico.
+    """
+    db.execute(text("""
+        INSERT INTO md_numeradores (id_emp, codigo, ultimo_valor, requiere_consecutivo, prefijo, longitud)
+        VALUES (:id_emp, :codigo, 0, true, '', 6)
+        ON CONFLICT (id_emp, codigo) DO NOTHING
+    """), {"id_emp": id_emp, "codigo": codigo})
+    return db.execute(text("""
+        UPDATE md_numeradores SET ultimo_valor = ultimo_valor + 1
+        WHERE id_emp = :id_emp AND codigo = :codigo
+        RETURNING ultimo_valor
+    """), {"id_emp": id_emp, "codigo": codigo}).scalar()
 
 
 def previsualizar_numerador(db: Session, id_emp: int, codigo: str) -> Optional[int]:
@@ -84,6 +105,44 @@ def previsualizar_numerador(db: Session, id_emp: int, codigo: str) -> Optional[i
 def formatear_numerador(valor: int, longitud: int = 6) -> str:
     """Aplica el padding de ceros, ej. 123 -> '000123'."""
     return str(valor).zfill(longitud)
+
+
+# --- Numeradores con prefijo y longitud configurables --------------------------------
+# md_numeradores.prefijo / longitud: el formato lo elige la empresa (por defecto el que pasa quien llama).
+# Hoy lo usa el codigo de los articulos de servicio.
+CODIGO_NUMERADOR_SERVICIO = "SERVICIO"
+PREFIJO_SERVICIO_DEFECTO = "SRV-"
+LONGITUD_SERVICIO_DEFECTO = 4
+
+
+def obtener_formato(db: Session, id_emp: int, codigo: str, prefijo_defecto: str, longitud_defecto: int) -> tuple[str, int]:
+    """(prefijo, longitud) guardados para (id_emp, codigo); sin fila devuelve los valores por defecto."""
+    fila = db.execute(text("""
+        SELECT prefijo, longitud FROM md_numeradores WHERE id_emp = :id_emp AND codigo = :codigo
+    """), {"id_emp": id_emp, "codigo": codigo}).first()
+    if fila is None:
+        return prefijo_defecto, longitud_defecto
+    return fila.prefijo, fila.longitud
+
+
+def guardar_formato(db: Session, id_emp: int, codigo: str, prefijo: str, longitud: int) -> None:
+    """Fija el prefijo y la longitud de un numerador, creando la fila si todavia no existe.
+    No confirma: lo hace quien llama, junto con el resto de lo que guarda."""
+    db.execute(text("""
+        INSERT INTO md_numeradores (id_emp, codigo, ultimo_valor, requiere_consecutivo, prefijo, longitud)
+        VALUES (:id_emp, :codigo, 0, true, :prefijo, :longitud)
+        ON CONFLICT (id_emp, codigo) DO UPDATE SET prefijo = EXCLUDED.prefijo, longitud = EXCLUDED.longitud
+    """), {"id_emp": id_emp, "codigo": codigo, "prefijo": prefijo, "longitud": longitud})
+
+
+def siguiente_codigo(db: Session, id_emp: int, codigo: str, prefijo_defecto: str, longitud_defecto: int) -> Optional[str]:
+    """Siguiente consecutivo ya formateado con el prefijo y la longitud de la empresa (ej. 'SRV-0001').
+    None si la empresa tiene "requiere_consecutivo" apagado: el codigo se digita a mano."""
+    valor = siguiente_numerador(db, id_emp, codigo, prefijo_defecto, longitud_defecto)
+    if valor is None:
+        return None
+    prefijo, longitud = obtener_formato(db, id_emp, codigo, prefijo_defecto, longitud_defecto)
+    return prefijo + formatear_numerador(valor, longitud)
 
 
 # --- Codigo unico de documento (idempotencia ante doble envio) ---------------------

@@ -26,7 +26,11 @@ class Articulo(Base):
     id_ref = Column(Integer, nullable=True)
 
     # Configuración de Stock
-    activo_stock = Column(Boolean, default=True)
+    # EN DESUSO: siempre false (el interruptor "Activo" del articulo es activo_comercial). La columna se
+    # conserva porque es NOT NULL en la base; ver migracion d2f6a9c3e517.
+    activo_stock = Column(Boolean, default=False)
+    # "Se vende": false = solo uso interno (insumo, materia prima); la busqueda de venta no lo ofrece
+    activo_comercial = Column(Boolean, nullable=False, default=True)
     maneja_lote = Column(Boolean, nullable=False, default=False)
     stock_min = Column(Integer, nullable=True)
     stock_max = Column(Integer, nullable=True)

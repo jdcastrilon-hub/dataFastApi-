@@ -4,6 +4,7 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.exceptions import TransaccionValidationError
+from app.modules.comercial.monitoroperaciones import repository_monitor
 from app.modules.comercial.turnos import model_turno
 from . import model_cierreturno, schema_cierreturno
 
@@ -197,23 +198,75 @@ def get_cierre_by_id(db: Session, id: int, id_emp: int):
     ).first()
 
 
-# Crea el cierre (cabecera + detalle agrupado, ya calculado por el frontend/llamador
-# a partir de get_resumen_cierre - este repositorio no vuelve a agrupar td_abrirturno)
-# y llama sp_comercial_cierreturno, que traslada el dinero a p_movimientocajas y
-# marca el turno como cerrado (t_abrirturno.status = false).
+def get_cierre_impresion(db: Session, id_emp: int, id_trans: int) -> dict:
+    """Todo lo que lleva la tirilla del cierre, ya resuelto. Las cifras del turno son las mismas del
+    Reporte de turnos; arqueo, descuadre y observacion son los guardados en el cierre."""
+    cierre = get_cierre_by_id(db, id=id_trans, id_emp=id_emp)
+    if cierre is None:
+        raise HTTPException(status_code=404, detail="Cierre no encontrado")
+    tarjeta = repository_monitor.get_tarjeta_turno(db, id_emp, cierre.id_turno)
+    if tarjeta is None:
+        raise HTTPException(status_code=404, detail="Turno no encontrado")
+
+    # Detalle de "Movimientos de caja": las mismas filas que forman el neto de la tarjeta
+    # (vista MovCaja en efectivo, con su signo), asi el detalle siempre suma ese valor.
+    movimientos = db.execute(text("""
+        SELECT COALESCE(mc.nom_concepto, td.concepto) AS concepto, td.importe, NULLIF(TRIM(m.observacion), '') AS observacion
+        FROM td_abrirturno td
+        JOIN m_mediopagos mp ON mp.id = td.id_mediopago
+        LEFT JOIN t_movcajas m ON m.id = td.id_referencia AND m.id_turno = td.id_turno
+        LEFT JOIN m_conceptoscaja mc ON mc.id = m.id_concepto
+        WHERE td.id_turno = :id_turno AND td.vista = 'MovCaja' AND mp.tipo = 'Efectivo'
+        ORDER BY td.fecha, td.id
+    """), {"id_turno": cierre.id_turno}).mappings().all()
+
+    return {
+        "movimientos": [dict(m) for m in movimientos],
+        "id_trans": cierre.id_trans, "id_turno": cierre.id_turno,
+        "numero_turno": tarjeta["numero_turno"], "id_sucursal": tarjeta["id_sucursal"],
+        "nom_caja": tarjeta["nom_caja"], "cajero": tarjeta["cajero"], "usuario": cierre.turno.usuario,
+        "cerrado_por": cierre.logs[0].get("usuario_mod") if cierre.logs else None,
+        "fecha_apertura": tarjeta["fecha_apertura"], "fecha_cierre": cierre.fecha_cierre,
+        "observacion": cierre.observacion,
+        "facturas": tarjeta["facturas"], "vendido": tarjeta["vendido"], "medios": tarjeta["medios"],
+        "base_apertura": tarjeta["base_apertura"], "efectivo_ventas": tarjeta["efectivo_ventas"],
+        "movimientos_caja": tarjeta["movimientos_caja"], "efectivo_sistema": tarjeta["total_final"],
+        "efectivo_contado": cierre.imp_arqueo_ciego, "descuadre": cierre.imp_descuadre or 0,
+        "devoluciones_valor": tarjeta["devoluciones_valor"],
+        "devoluciones_cantidad": tarjeta["devoluciones_cantidad"],
+    }
+
+
+# Crea el cierre (cabecera + detalle agrupado) y llama sp_comercial_cierreturno, que traslada
+# el dinero a p_movimientocajas y marca el turno como cerrado (t_abrirturno.status = false).
+# Los valores NO se toman del cliente: lineas y total salen de get_resumen_cierre, y el
+# descuadre es la diferencia del arqueo ciego (efectivo contado - efectivo del sistema),
+# positivo = sobrante, negativo = faltante. Con descuadre la observacion es obligatoria.
+# Cada linea se traslada por su valor del sistema (valor_usuario = importe_sistema).
 def create_cierre(db: Session, obj: schema_cierreturno.CierreTurnoCreate, id_emp: int):
     # No se puede cerrar saltandose el arqueo ciego (ej. llamando la API directo).
     # Antes del try: este error no es de BD, el except de abajo asume e.orig.
     # El turno debe ser de la empresa activa; la empresa del cierre sale del token,
     # no del payload.
+    # FOR UPDATE: espera a las operaciones en curso sobre el turno y evita dos cierres a la vez.
     turno = db.query(model_turno.TAbrirTurno).filter(
         model_turno.TAbrirTurno.id == obj.id_turno,
-        model_turno.TAbrirTurno.id_emp == id_emp).first()
+        model_turno.TAbrirTurno.id_emp == id_emp).with_for_update().first()
     if not turno:
         raise HTTPException(status_code=404, detail="Turno no encontrado")
     obj.id_emp = id_emp
     if turno.imp_arqueo is None:
         raise HTTPException(status_code=400, detail="Debes registrar el arqueo del turno antes de cerrarlo")
+
+    resumen = get_resumen_cierre(db, obj.id_turno, id_emp)  # rechaza un turno ya cerrado
+    imp_descuadre = resumen["diferencia_arqueo"]
+    observacion = (obj.observacion or "").strip()
+    if imp_descuadre != 0 and not observacion:
+        tipo = "sobrante" if imp_descuadre > 0 else "faltante"
+        valor = f"{abs(imp_descuadre):,.0f}".replace(",", ".")
+        raise HTTPException(
+            status_code=400,
+            detail=f"El arqueo no cuadró ({tipo} de ${valor}): escribe una observación que explique la diferencia.")
 
     try:
         logs_dict = _limitar_logs([log.model_dump() for log in obj.logs])
@@ -221,12 +274,14 @@ def create_cierre(db: Session, obj: schema_cierreturno.CierreTurnoCreate, id_emp
         db_cierre = model_cierreturno.TCierreTurno(
             id_emp=obj.id_emp,
             id_turno=obj.id_turno,
-            fecha_cierre=obj.fecha_cierre,
-            observacion=obj.observacion,
-            imp_base=obj.imp_base,
-            imp_total=obj.imp_total,
-            descuadre=obj.descuadre,
-            imp_descuadre=obj.imp_descuadre,
+            # La hora del cierre la pone el servidor (hora de Colombia): la del cliente era la de
+            # apertura del formulario, o las 00:00 si se elegia otra fecha.
+            fecha_cierre=db.execute(text("SELECT now() AT TIME ZONE 'America/Bogota'")).scalar(),
+            observacion=observacion or None,
+            imp_base=resumen["imp_base"],
+            imp_total=sum((l["importe_sistema"] for l in resumen["lineas"]), 0),
+            descuadre=imp_descuadre != 0,
+            imp_descuadre=imp_descuadre,
             imp_arqueo_ciego=turno.imp_arqueo,
             logs=logs_dict,
             fecha_mod=obj.fecha_mod
@@ -234,16 +289,16 @@ def create_cierre(db: Session, obj: schema_cierreturno.CierreTurnoCreate, id_emp
         db.add(db_cierre)
         db.flush()
 
-        for i, det in enumerate(obj.detalles, start=1):
+        for i, linea in enumerate(resumen["lineas"], start=1):
             db.add(model_cierreturno.TDCierreTurno(
                 id_cierre=db_cierre.id_trans,
                 linea=i,
-                concepto=det.concepto,
-                id_mediopago=det.id_mediopago,
-                signo=det.signo,
-                importe_sistema=det.importe_sistema,
-                valor_usuario=det.valor_usuario,
-                diferencia=det.diferencia
+                concepto=linea["concepto"],
+                id_mediopago=linea["id_mediopago"],
+                signo=linea["signo"],
+                importe_sistema=linea["importe_sistema"],
+                valor_usuario=linea["importe_sistema"],
+                diferencia=0
             ))
         db.flush()
 

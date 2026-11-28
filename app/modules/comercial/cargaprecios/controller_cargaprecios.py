@@ -5,6 +5,10 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from . import repository_cargaprecios, schema_cargaprecios
 from app.core.auth import security
+from app.core.auth.permisos import verificar_permiso
+
+# Codigo del formulario en md_menu (matriz de permisos)
+MENU_CODIGO = "VEN_CARGA"
 
 router = APIRouter(
     prefix="/comercial/cargaprecios",
@@ -37,6 +41,7 @@ def procesar_carga(
     """Valida (confirmar=False) o valida+graba (confirmar=True) una carga masiva de
     precios desde un archivo Excel. En ambos casos primero se valida el archivo
     completo; si hay errores no se graba nada, sin importar 'confirmar'."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "CREAR")
     contenido = archivo.file.read()
     fecha = datetime.fromisoformat(fechaCarga)
 

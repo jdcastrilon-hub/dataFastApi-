@@ -71,6 +71,15 @@ def obtener_cierre(
     return bd_cierre
 
 
+@router.get("/impresion", response_model=schema_cierreturno.CierreImpresion)
+def datos_impresion_cierre(
+    id_trans: int,
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """El cierre listo para imprimir su tirilla (docs/tecnica/specs/core/reportes-impresion.md)."""
+    return repository_cierreturno.get_cierre_impresion(db, contexto.id_emp, id_trans)
+
+
 @router.post("/save")
 def crear_cierre(
     cierre: schema_cierreturno.CierreTurnoCreate,

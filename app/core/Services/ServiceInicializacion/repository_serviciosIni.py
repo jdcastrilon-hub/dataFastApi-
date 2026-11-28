@@ -55,7 +55,8 @@ def get_venta_disponible(db: Session, id_articulo: int,id_codbarra: int, bodega_
                 s.stock AS "stock",
                 s.precio AS "precio",
                 s.impuesto,
-                s.porcentaje
+                s.porcentaje,
+                s.maneja_inventario AS "maneja_inventario"
             FROM ventadisponiblexbodega(:param_articulo_id, :param_id_codbarra, :param_bodega_id, :param_estado_id, :param_id_lista) AS s
         """)
 

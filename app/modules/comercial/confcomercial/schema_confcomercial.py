@@ -28,7 +28,10 @@ class BodegaSimple(BaseModel):
 # Maximo % de descuento que puede dar el usuario autenticado (ilimitado = superadmin).
 class MiDescuento(BaseModel):
     ilimitado: bool
+    # Tope configurado del rol (activo o no): lo usa el precio negociado de los servicios
     max_descuento: Optional[Decimal] = Field(None, alias="maxDescuento")
+    # Tope para el descuento de la factura: solo roles activos; 0 = el campo "Descuento" se bloquea
+    max_descuento_venta: Optional[Decimal] = Field(None, alias="maxDescuentoVenta")
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -37,6 +40,7 @@ class MiDescuento(BaseModel):
 class DctoRolBase(BaseModel):
     id_rol: int = Field(alias="idRol")
     max_descuento: Decimal = Field(alias="maxDescuento")
+    activo: bool = True
     rol: Optional[RolSimple] = None  # Solo se llena al leer (join); se ignora al guardar.
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
@@ -104,5 +108,10 @@ class ConfComercialBase(BaseModel):
     # Solo lectura (viene de m_confstock.maneja_lotes, se ignora al guardar): si esta
     # apagado, el frontend no muestra la pestana "Lotes".
     maneja_lotes: bool = Field(False, alias="manejaLotes")
+    # Codigo de los articulos de servicio (SRV-0001): prefijo ('' = sin prefijo) y cantidad de digitos del
+    # consecutivo. Viven en md_numeradores (numerador SERVICIO), no en m_confcomercial; se leen y se guardan
+    # junto con el resto de la configuracion. Cambiarlos no renumera los servicios ya creados.
+    prefijo_servicio: str = Field("SRV-", alias="prefijoServicio", max_length=10, pattern=r"^[A-Za-z0-9\-_/.]*$")
+    longitud_servicio: int = Field(4, alias="longitudServicio", ge=1, le=15)
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)

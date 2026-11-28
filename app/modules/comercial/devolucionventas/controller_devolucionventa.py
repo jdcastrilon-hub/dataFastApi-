@@ -72,7 +72,7 @@ def crear_nota(nota: schema_devolucion.NotaFacturaCreate, db: Session = Depends(
     SP o de integridad los resuelve el manejador global correspondiente."""
     nota.id_emp = contexto.id_emp  # ignora el id_emp que mande el cliente en el body
     verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "CREAR")
-    bd_nota, repetida = repository_devolucion.create_nota(db=db, obj=nota)
+    bd_nota, repetida = repository_devolucion.create_nota(db=db, obj=nota, usuario=contexto.usuario.usuario)
     return {
         "status": "success",
         "message": "La nota crédito ya estaba registrada" if repetida else "Nota crédito creada exitosamente",
@@ -92,7 +92,7 @@ def actualizar_nota(id_trans: int, nota: schema_devolucion.NotaFacturaCreate, db
     verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
 
     nota.id_emp = contexto.id_emp  # ignora el id_emp que mande el cliente en el body
-    repository_devolucion.update_nota(db=db, id_trans=id_trans, obj=nota)
+    repository_devolucion.update_nota(db=db, id_trans=id_trans, obj=nota, usuario=contexto.usuario.usuario)
     return {
         "status": "success",
         "message": "Nota crédito editada exitosamente",
@@ -110,5 +110,5 @@ def eliminar_nota(id_trans: int, db: Session = Depends(get_db), contexto: securi
         raise HTTPException(status_code=404, detail="Nota credito no encontrada")
     verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "ELIMINAR")
 
-    repository_devolucion.delete_nota(db, id_trans=id_trans)
+    repository_devolucion.delete_nota(db, id_trans=id_trans, usuario=contexto.usuario.usuario)
     return None

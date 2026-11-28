@@ -49,6 +49,8 @@ class ValidacionTurno(BaseModel):
     turno_vencido: bool = Field(False, alias="turnoVencido")
     horas_transcurridas: Optional[float] = Field(None, alias="horasTranscurridas")
     horas_limite: Optional[int] = Field(None, alias="horasLimite")
+    # Arqueo ya registrado ("Comparar"): turno en proceso de cierre
+    en_cierre: bool = Field(False, alias="enCierre")
 
     model_config = ConfigDict(
     from_attributes=True,

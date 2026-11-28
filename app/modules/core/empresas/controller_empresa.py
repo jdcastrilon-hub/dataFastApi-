@@ -18,13 +18,13 @@ router = APIRouter(
 
 @router.get("/list", response_model=List[schema_empresa.EmpresaListaCombo])
 def listar_empresas( db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
-    """Obtiene la lista de todas las empresas."""
-    return repository_empresa.get_empresas(db)
+    """Empresa activa del usuario (lista de un solo elemento). No lista las demas empresas del sistema."""
+    return repository_empresa.get_empresas(db, contexto.id_emp)
 
 @router.get("/listByNegocios", response_model=List[schema_empresa.EmpresaListaByNegocios])
 def listar_empresas( db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
-    """Obtiene la lista de todas las empresas."""
-    return repository_empresa.get_empresasByNegocios(db)
+    """Empresa activa del usuario con sus negocios. No lista las demas empresas del sistema."""
+    return repository_empresa.get_empresasByNegocios(db, contexto.id_emp)
 
 @router.get("/mi-empresa", response_model=schema_empresa.EmpresaPerfilResponse)
 def obtener_mi_empresa(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):

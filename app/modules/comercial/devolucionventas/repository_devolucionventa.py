@@ -7,6 +7,7 @@ from app.core.numeradores import repository_numerador
 from app.exceptions import TransaccionValidationError
 from app.modules.comercial.clientes import model_cliente
 from app.modules.comercial.documentos import repository_docum
+from app.modules.comercial.turnos import repository_turno
 from . import model_devolucionventa as models, schema_devolucionventa as schema_devolucion
 
 
@@ -177,7 +178,7 @@ def _misma_nota(existente, obj: schema_devolucion.NotaFacturaCreate) -> None:
 # Crear nota credito. No maneja Borrador/Finalizado: impacta stock (y, segun el
 # motivo, caja o saldo a favor) de una vez al guardar. Devuelve (nota, repetida):
 # repetida=True si el codigo unico ya tenia una nota (doble clic, reenvio) y no se crea otra.
-def create_nota(db: Session, obj: schema_devolucion.NotaFacturaCreate):
+def create_nota(db: Session, obj: schema_devolucion.NotaFacturaCreate, usuario: str):
     try:
         # Idempotencia (ver repository_numerador.validar_y_bloquear_codigo_unico)
         repository_numerador.validar_y_bloquear_codigo_unico(db, obj.id_emp, obj.codigo_unico)
@@ -188,6 +189,8 @@ def create_nota(db: Session, obj: schema_devolucion.NotaFacturaCreate):
             _misma_nota(existente, obj)
             db.rollback()  # no hay nada que guardar: libera el candado de inmediato
             return existente, True
+
+        repository_turno.validar_operacion_turno(db, obj.id_emp, usuario, [obj.id_turno])
 
         logs_dict = [log.model_dump() for log in obj.logs]
         # El numero sale de la resolucion del documento dentro de esta transaccion
@@ -254,7 +257,12 @@ def create_nota(db: Session, obj: schema_devolucion.NotaFacturaCreate):
         raise TransaccionValidationError(str(e.orig))
 
 
-def update_nota(db: Session, id_trans: int, obj: schema_devolucion.NotaFacturaCreate):
+def update_nota(db: Session, id_trans: int, obj: schema_devolucion.NotaFacturaCreate, usuario: str):
+    # Fuera del try: el rechazo por turno no es un error de BD.
+    actual = db.query(models.NotaFactura.id_turno).filter(models.NotaFactura.id_trans == id_trans).first()
+    repository_turno.validar_operacion_turno(
+        db, obj.id_emp, usuario, [actual.id_turno if actual else None, obj.id_turno])
+
     try:
         bd_nota = db.query(models.NotaFactura).filter(models.NotaFactura.id_trans == id_trans).first()
         if not bd_nota:
@@ -304,10 +312,11 @@ def update_nota(db: Session, id_trans: int, obj: schema_devolucion.NotaFacturaCr
         raise TransaccionValidationError(str(e.orig))
 
 
-def delete_nota(db: Session, id_trans: int):
+def delete_nota(db: Session, id_trans: int, usuario: str):
     bd_nota = db.query(models.NotaFactura).filter(models.NotaFactura.id_trans == id_trans).first()
     if not bd_nota:
         return None
+    repository_turno.validar_operacion_turno(db, bd_nota.id_emp, usuario, [bd_nota.id_turno])
 
     try:
         db.execute(text("DELETE FROM public.p_stock WHERE id_trans=:parm_trans"), {"parm_trans": id_trans})

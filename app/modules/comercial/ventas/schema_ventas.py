@@ -104,6 +104,8 @@ class DetalleVenta(BaseModel):
     stock: int = Field(alias="stock")
     id_lote: int = Field(alias="idLote")
     stock: int = Field(alias="stock")
+    # Solo respuesta (lo calcula get_venta_by_id): false = linea de servicio, sin stock. Se ignora al guardar.
+    maneja_inventario: bool = Field(True, alias="manejaInventario")
     porc_dcto: Decimal = Field(alias="porcDcto")
     imp_dcto : Decimal= Field(alias="importeDcto")
     impuesto1 : str = Field(alias="impuesto1", max_length=6)
@@ -204,6 +206,14 @@ class VentaImpresion(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+# Turno abierto al que se limita el listado de ventas POS
+class TurnoListado(BaseModel):
+    idTurno: int
+    nomCaja: str
+    fecDoc: Optional[date] = None
+    enCierre: bool = False
+
+
 # Esquema para paginacion
 class PaginatedVentaResponse(BaseModel):
     content: List[VentaPaginacion]
@@ -211,6 +221,7 @@ class PaginatedVentaResponse(BaseModel):
     totalPages: int
     number: int
     size: int
+    turnoAbierto: Optional[TurnoListado] = None
 
 class VentaPaginacion(BaseModel):
     id_trans: int
@@ -249,5 +260,7 @@ class VentaActualizacionDatos(BaseModel):
     precio: Decimal
     idimpuesto: int
     porcentaje: Decimal
+    # false = servicio: la venta no le pide ni valida stock
+    maneja_inventario: bool = Field(True, alias="manejaInventario")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)

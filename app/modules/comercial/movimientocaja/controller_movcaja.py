@@ -44,7 +44,8 @@ def crear_movcaja(
     # El turno al que se asocia el movimiento debe ser de la empresa activa.
     if not repository_movcaja.turno_es_de_empresa(db, mov.id_turno, contexto.id_emp):
         raise HTTPException(status_code=404, detail="Turno no encontrado")
-    bd_mov = repository_movcaja.create_movcaja(db=db, obj=mov)
+    bd_mov = repository_movcaja.create_movcaja(db=db, obj=mov, id_emp=contexto.id_emp,
+                                               usuario=contexto.usuario.usuario)
     return {
         "status": "success",
         "message": "Movimiento de caja creado exitosamente",

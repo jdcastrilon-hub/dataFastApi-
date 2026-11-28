@@ -17,7 +17,7 @@ class CentroCosto(Base):
     codigo = Column(String(15), nullable=False)
     nombre = Column(String(100), nullable=False)
     id_padre = Column(Integer, nullable=True)
-    imputable = Column(Boolean, nullable=True, default=True)
+    imputable = Column(Boolean, nullable=False, default=True)
     id_sucursal = Column(Integer, nullable=True)
     nivel = Column(SmallInteger, nullable=False, default=1)
     activo = Column(Boolean, nullable=False, default=True)

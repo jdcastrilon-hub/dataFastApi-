@@ -4,7 +4,7 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.exceptions import TransaccionValidationError
-from app.modules.comercial.turnos import model_turno
+from app.modules.comercial.turnos import model_turno, repository_turno
 from app.modules.comercial.cajas import model_cajas
 from app.modules.tesoreria.conceptos import model_conceptos
 from . import model_movcaja, schema_movcaja
@@ -63,8 +63,10 @@ def get_movcaja_by_id(db: Session, id: int):
     ).first()
 
 
-def create_movcaja(db: Session, obj: schema_movcaja.MovCajaCreate):
+def create_movcaja(db: Session, obj: schema_movcaja.MovCajaCreate, id_emp: int, usuario: str):
     try:
+        repository_turno.validar_operacion_turno(db, id_emp, usuario, [obj.id_turno])
+
         concepto = db.query(model_conceptos.MConceptoCaja).filter(
             model_conceptos.MConceptoCaja.id == obj.id_concepto
         ).first()

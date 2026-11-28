@@ -31,8 +31,11 @@ from app.modules.contabilidad.cuentas.controller_cuenta import router as cuentas
 from app.modules.contabilidad.centroscosto.controller_centrocosto import router as centroscosto
 from app.modules.contabilidad.tiposcomprobante.controller_tipocomprobante import router as tiposcomprobante
 from app.modules.contabilidad.gruposcontables.controller_grupocontable import router as gruposcontables
+from app.modules.contabilidad.comprobantes.controller_comprobante import router as comprobantescontables
+from app.modules.contabilidad.titulares.controller_titular import router as titularescontables
 from app.modules.core.ciudades.controller_ciudades import router as ciudad
 from app.modules.core.menus.controller_menu import router as menus
+from app.modules.core.favoritos.controller_favorito import router as favoritos
 from app.modules.core.usuarios.controller_usuario import router as usuarios
 from app.modules.core.roles.controller_rol import router as roles
 from app.modules.core.permisos.controller_permiso import router as permisos
@@ -194,7 +197,10 @@ app.include_router(cuentascontables)
 app.include_router(centroscosto)
 app.include_router(tiposcomprobante)
 app.include_router(gruposcontables)
+app.include_router(comprobantescontables)
+app.include_router(titularescontables)
 app.include_router(menus)
+app.include_router(favoritos)
 app.include_router(usuarios)
 app.include_router(roles)
 app.include_router(permisos)

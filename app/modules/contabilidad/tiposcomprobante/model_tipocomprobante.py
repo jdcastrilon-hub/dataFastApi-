@@ -18,7 +18,7 @@ class TipoComprobante(Base):
     nombre = Column(String(80), nullable=False)
     origen = Column(String(7), nullable=False, default='MANUAL')
     documento_sistema = Column(String(16), nullable=True)
-    permite_manual = Column(Boolean, nullable=True, default=False)
+    permite_manual = Column(Boolean, nullable=False, default=False)
     activo = Column(Boolean, nullable=False, default=True)
     fecha_mod = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
     logs = Column(JSON, nullable=True)

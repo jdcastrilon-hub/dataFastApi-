@@ -12,7 +12,8 @@ class LogEntry(BaseModel):
 class ServicioBase(BaseModel):
     id : int
     cod_servicio: str = Field(alias="codServicio", max_length=20)
-    nom_servicio: str = Field(alias="nomServicio", max_length=50)    
+    nom_servicio: str = Field(alias="nomServicio", max_length=50)
+    maneja_inventario: bool = Field(True, alias="manejaInventario")
 
     model_config = ConfigDict(
         from_attributes=True,  

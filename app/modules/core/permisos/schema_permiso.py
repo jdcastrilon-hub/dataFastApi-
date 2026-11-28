@@ -1,5 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field
-from typing import List
+from typing import List, Optional
 
 # Combo de modulos (sin CRUD propio, solo lectura para el filtro)
 class ModuloCombo(BaseModel):
@@ -26,6 +26,8 @@ class AccionMatriz(BaseModel):
 class FormularioMatriz(BaseModel):
     id_menu: int = Field(alias="idMenu")
     nombre: str = Field(alias="nombre")
+    # Carpetas del menu que lo contienen, sin el modulo (ej. "Configuracion" o "Procesos > POS")
+    ubicacion: Optional[str] = Field(None, alias="ubicacion")
     acciones: List[AccionMatriz] = Field(default=[], alias="acciones")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)

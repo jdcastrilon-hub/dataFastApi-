@@ -19,7 +19,7 @@ class CuentaContable(Base):
     id_padre = Column(Integer, nullable=True)
     tipo = Column(String(11), nullable=False)
     naturaleza = Column(String(1), nullable=False)
-    imputable = Column(Boolean, nullable=True, default=False)
+    imputable = Column(Boolean, nullable=False, default=False)
     id_auxiliar = Column(Integer, nullable=True)
     exige_centro_costo = Column(Boolean, nullable=True)
     exige_negocio = Column(Boolean, nullable=True)

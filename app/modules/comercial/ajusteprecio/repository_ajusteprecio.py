@@ -9,7 +9,9 @@ from . import model_ajusteprecio, schema_ajusteprecio
 # ins_p_precios_reglas, ver alembic 9c8225580f88) que actualizan el snapshot
 # s_precioxarticulo y cascadean las reglas de categoria solo con la fila
 # insertada - mismo mecanismo que ya usa repository_cargastock.py.
-def create_ajuste(db: Session, obj: schema_ajusteprecio.AjustePrecioBase):
+def registrar_ajuste(db: Session, obj: schema_ajusteprecio.AjustePrecioBase):
+    """Inserta el documento de ajuste y su fila en p_precios SIN confirmar: quien llama decide el commit
+    (create_ajuste lo hace de inmediato; el maestro de servicios lo hace junto con el guardado del articulo)."""
     logs_dict = [log.model_dump() for log in obj.logs]
 
     bd_ajuste = model_ajusteprecio.AjustePrecioLista(
@@ -50,6 +52,11 @@ def create_ajuste(db: Session, obj: schema_ajusteprecio.AjustePrecioBase):
         }
     )
 
+    return bd_ajuste
+
+
+def create_ajuste(db: Session, obj: schema_ajusteprecio.AjustePrecioBase):
+    bd_ajuste = registrar_ajuste(db, obj)
     db.commit()
     db.refresh(bd_ajuste)
     return bd_ajuste

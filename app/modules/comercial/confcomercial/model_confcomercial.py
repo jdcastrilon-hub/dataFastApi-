@@ -39,6 +39,8 @@ class ConfComercialDctoRol(Base):
     id_emp = Column(Integer, ForeignKey("public.md_empresas.id_emp"), primary_key=True)
     id_rol = Column(Integer, ForeignKey("public.md_rol.id_rol"), primary_key=True)
     max_descuento = Column(Numeric(5, 2), nullable=False)
+    # Inactivo: el rol conserva su porcentaje pero ve bloqueado el "Descuento" de la venta
+    activo = Column(Boolean, nullable=False, default=True)
 
     rol = relationship("Rol")
 

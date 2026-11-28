@@ -307,8 +307,9 @@ _FECHA_HORA_FACTURA = ("COALESCE(CASE WHEN f.logs::jsonb -> 0 ->> 'fecha_mod' ~ 
                        "THEN (f.logs::jsonb -> 0 ->> 'fecha_mod')::timestamp END, f.fecha_mod, f.fec_doc::timestamp)")
 
 
-def _turnos_base(db: Session, id_emp: int, hoy: date) -> list[dict]:
-    """Turnos de hoy (abiertos o cerrados) y turnos abiertos de dias anteriores, de la empresa activa.
+def _turnos_base(db: Session, id_emp: int, hoy: date, id_turno: int | None = None) -> list[dict]:
+    """Turnos de hoy (abiertos o cerrados) y turnos abiertos de dias anteriores, de la empresa activa;
+    con id_turno, solo ese turno (de cualquier fecha).
     El numero de turno se cuenta entre los de su caja en su dia, asi un turno viejo conserva su numero real."""
     filas = db.execute(text("""
         WITH base AS (
@@ -323,9 +324,10 @@ def _turnos_base(db: Session, id_emp: int, hoy: date) -> list[dict]:
             WHERE ta.id_emp = :id_emp
         )
         SELECT * FROM base
-        WHERE fec_doc = :hoy OR (abierto AND fec_doc < :hoy)
+        WHERE CASE WHEN CAST(:id_turno AS integer) IS NULL THEN fec_doc = :hoy OR (abierto AND fec_doc < :hoy)
+                   ELSE id_turno = CAST(:id_turno AS integer) END
         ORDER BY id_sucursal, nom_caja, fec_doc, numero_turno
-    """), {"id_emp": id_emp, "hoy": hoy}).mappings().all()
+    """), {"id_emp": id_emp, "hoy": hoy, "id_turno": id_turno}).mappings().all()
     return [dict(f) for f in filas]
 
 
@@ -347,6 +349,36 @@ def get_turnos_tablero(db: Session, id_emp: int, id_sucursal: int, ids_turno: li
         "fecha_apertura": t["fecha_apertura"], "dia_anterior": t["fec_doc"] < hoy,
     } for t in todos]
 
+    turnos, facturas = _armar_tarjetas(db, id_emp, seleccion, hoy)
+
+    de_hoy = [t for t in turnos if not t["dia_anterior"]]
+    ultimas = [facturas[t["id_turno"]]["ultima"] for t in de_hoy
+               if t["id_turno"] in facturas and facturas[t["id_turno"]].get("ultima")]
+    kpis = {
+        "vendido_hoy": sum((t["vendido"] for t in de_hoy), Decimal(0)),
+        "facturas": sum(t["facturas"] for t in de_hoy),
+        "ultima_venta": max(ultimas) if ultimas else None,
+        "turnos_abiertos": sum(1 for t in de_hoy if t["abierto"]),
+        "turnos_cerrados": sum(1 for t in de_hoy if not t["abierto"]),
+        "anteriores_sin_cerrar": sum(1 for t in turnos if t["dia_anterior"]),
+    }
+    return {"hoy": hoy, "generado_en": ahora_local, "kpis": kpis, "turnos": turnos, "opciones": opciones}
+
+
+def get_tarjeta_turno(db: Session, id_emp: int, id_turno: int) -> dict | None:
+    """La tarjeta de UN turno (de cualquier fecha) con las mismas cifras del Reporte de turnos;
+    la usa tambien la tirilla del cierre. None si el turno no es de la empresa."""
+    hoy = db.execute(text("SELECT (now() AT TIME ZONE 'America/Bogota')::date")).scalar()
+    base = _turnos_base(db, id_emp, hoy, id_turno)
+    if not base:
+        return None
+    turnos, _ = _armar_tarjetas(db, id_emp, base, hoy)
+    return turnos[0]
+
+
+def _armar_tarjetas(db: Session, id_emp: int, seleccion: list[dict], hoy: date) -> tuple[list[dict], dict]:
+    """Cifras de cada turno (ventas, medios de pago, efectivo, devoluciones y cierre).
+    Devuelve (tarjetas, resumen de facturas por turno)."""
     ids = [t["id_turno"] for t in seleccion]
     facturas: dict[int, dict] = {}
     movimientos: dict[int, list] = {}
@@ -426,18 +458,7 @@ def get_turnos_tablero(db: Session, id_emp: int, id_sucursal: int, ids_turno: li
             "descuadre": cierre["imp_descuadre"] if cierre and cierre["imp_descuadre"] else None,
         })
 
-    de_hoy = [t for t in turnos if not t["dia_anterior"]]
-    ultimas = [facturas[t["id_turno"]]["ultima"] for t in de_hoy
-               if t["id_turno"] in facturas and facturas[t["id_turno"]].get("ultima")]
-    kpis = {
-        "vendido_hoy": sum((t["vendido"] for t in de_hoy), Decimal(0)),
-        "facturas": sum(t["facturas"] for t in de_hoy),
-        "ultima_venta": max(ultimas) if ultimas else None,
-        "turnos_abiertos": sum(1 for t in de_hoy if t["abierto"]),
-        "turnos_cerrados": sum(1 for t in de_hoy if not t["abierto"]),
-        "anteriores_sin_cerrar": sum(1 for t in turnos if t["dia_anterior"]),
-    }
-    return {"hoy": hoy, "generado_en": ahora_local, "kpis": kpis, "turnos": turnos, "opciones": opciones}
+    return turnos, facturas
 
 
 def get_facturas_turno(db: Session, id_emp: int, id_turno: int, page: int, size: int) -> dict:

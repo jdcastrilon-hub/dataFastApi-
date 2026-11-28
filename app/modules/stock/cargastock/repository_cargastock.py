@@ -647,7 +647,7 @@ def procesar_carga_stock(
                         id_tiposervicio=datos["id_tiposervicio"],
                         id_grupocontable=datos["id_grupocontable"],
                         id_impuesto=datos["id_impuesto"],
-                        activo_stock=True,
+                        activo_stock=False,  # en desuso: siempre false
                         maneja_lote=f["maneja_lote"],
                         fecha_mod=datetime.now(),
                         logs=[{

@@ -21,12 +21,14 @@ def _limitar_logs(logs: list) -> list:
 
 
 # Obtener todas las bodegas ordenadas de mayor a menor
-def get_empresas(db: Session):
-    return db.query(model_empresa.Empresa).all()
+# Solo la empresa activa del token: antes devolvian TODAS las empresas del sistema a cualquier usuario
+# autenticado (fuga entre clientes: nombres, razon social y negocios de las demas empresas).
+def get_empresas(db: Session, id_emp: int):
+    return db.query(model_empresa.Empresa).filter(model_empresa.Empresa.id_emp == id_emp).all()
 
-def get_empresasByNegocios(db: Session):
+def get_empresasByNegocios(db: Session, id_emp: int):
     return db.query(model_empresa.Empresa).options(
-        joinedload(model_empresa.Empresa.negocios)).all()
+        joinedload(model_empresa.Empresa.negocios)).filter(model_empresa.Empresa.id_emp == id_emp).all()
 
 
 # "Mi Empresa" (Administracion): un solo registro, el de la empresa activa.

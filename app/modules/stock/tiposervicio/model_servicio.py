@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, UniqueConstraint
+from sqlalchemy import Boolean, Column, Integer, String, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -17,6 +17,9 @@ class TipoServicio(Base):
     
     # Llave foránea hacia m_costeo
     id_costeo = Column(Integer, ForeignKey("public.m_costeo.id"), nullable=True)
+
+    # false = servicio (solo se cobra): sus articulos no mueven inventario ni llevan codigos de barra
+    maneja_inventario = Column(Boolean, nullable=False, default=True)
 
 
     def __repr__(self): 

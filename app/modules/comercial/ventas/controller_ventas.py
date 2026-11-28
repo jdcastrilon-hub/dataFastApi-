@@ -55,8 +55,9 @@ def list_ventas_paginacion(
     vista: str = Query(None),
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
-    # La empresa sale del token.
-    return repositoty_ventas.get_ventas_paginated(db, page, size, contexto.id_emp, texto, vista)
+    # La empresa y el usuario salen del token (el listado POS se limita al turno abierto de ese usuario).
+    return repositoty_ventas.get_ventas_paginated(
+        db, page, size, contexto.id_emp, contexto.usuario.usuario, texto, vista)
 
 @router.get("/nuevo-codigo", response_model=schema_ventas.CodigoUnico)
 def nuevo_codigo(
@@ -82,8 +83,11 @@ def create_venta_directa(bd_factura: schema_ventas.ventaCreate, tareas: Backgrou
     repository_confcomercial.validar_descuento_venta(
         db, contexto.usuario.id_usuario, contexto.id_emp,
         bd_factura.porc_dcto, [d.porc_dcto for d in bd_factura.detalles])
+    repository_confcomercial.validar_precios_venta(db, contexto.usuario.id_usuario, contexto.id_emp, bd_factura)
 
-    venta, repetida = repositoty_ventas.create_venta(db=db, obj=bd_factura)
+    venta, repetida = repositoty_ventas.create_venta(
+        db=db, obj=bd_factura,
+        usuario_pos=contexto.usuario.usuario if bd_factura.vista == "VentaPOS" else None)
     # Se devuelve el numero real asignado, no el tentativo que vio el cajero (None si lo asigna el proveedor).
     bd_factura.id_trans = venta.id_trans
     bd_factura.nro_docum = venta.nro_docum
@@ -109,7 +113,9 @@ def actualizar_venta(id_trans: int, bd_factura: schema_ventas.ventaCreate, db: S
     repository_confcomercial.validar_descuento_venta(
         db, contexto.usuario.id_usuario, contexto.id_emp,
         bd_factura.porc_dcto, [d.porc_dcto for d in bd_factura.detalles])
-    repositoty_ventas.update_venta(db=db, id_trans=id_trans, id_emp=contexto.id_emp, obj=bd_factura)
+    repository_confcomercial.validar_precios_venta(db, contexto.usuario.id_usuario, contexto.id_emp, bd_factura)
+    repositoty_ventas.update_venta(db=db, id_trans=id_trans, id_emp=contexto.id_emp, obj=bd_factura,
+                                   usuario=contexto.usuario.usuario)
     return {
         "status": "success",
         "message": "Venta editada exitosamente",
@@ -128,10 +134,11 @@ def create_venta_pos(bd_factura: schema_ventas.ventaCreate, db: Session = Depend
     repository_confcomercial.validar_descuento_venta(
         db, contexto.usuario.id_usuario, contexto.id_emp,
         bd_factura.porc_dcto, [d.porc_dcto for d in bd_factura.detalles])
+    repository_confcomercial.validar_precios_venta(db, contexto.usuario.id_usuario, contexto.id_emp, bd_factura)
     
     # El documento (y su resolucion) se resuelven y el numero se toma dentro de
     # create_venta, en la misma transaccion de la venta.
-    venta, repetida = repositoty_ventas.create_venta(db=db, obj=bd_factura)
+    venta, repetida = repositoty_ventas.create_venta(db=db, obj=bd_factura, usuario_pos=contexto.usuario.usuario)
     bd_factura.id_trans = venta.id_trans
     bd_factura.serie_docum = venta.serie_docum
     bd_factura.nro_docum = venta.nro_docum

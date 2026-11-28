@@ -48,6 +48,17 @@ def rol_pertenece_a_empresa(db: Session, id_rol: int, id_emp: int) -> bool:
     ).first() is not None
 
 
+def _ubicacion_menu(carpetas: dict, id_padre: int | None) -> str | None:
+    """Nombres de las carpetas desde la primera bajo el modulo hasta la que contiene el formulario."""
+    nombres: list[str] = []
+    while id_padre in carpetas:
+        nombre, siguiente = carpetas[id_padre]
+        if siguiente is not None:   # la raiz es el modulo, que ya se elige en el filtro
+            nombres.append(nombre)
+        id_padre = siguiente
+    return " › ".join(reversed(nombres)) or None
+
+
 def get_matriz(db: Session, id_rol: int, id_modulo: int, id_usuario: int, id_emp: int):
     # Formularios reales del modulo (con ruta propia, no los contenedores tipo
     # "Maestros"/"Transacciones" que no tienen acciones propias).
@@ -81,6 +92,9 @@ def get_matriz(db: Session, id_rol: int, id_modulo: int, id_usuario: int, id_emp
         db.query(model_permiso.RolPermiso).filter(model_permiso.RolPermiso.id_rol == id_rol).all()
     )
 
+    # Para mostrar la carpeta de cada formulario: hay nombres repetidos entre carpetas y la matriz es plana
+    carpetas = {m.id_menu: (m.nombre, m.id_padre) for m in db.query(Menu.id_menu, Menu.nombre, Menu.id_padre).all()}
+
     resultado = []
     for f in formularios:
         acciones_propias = set(mis_permisos.get(f.codigo, []))
@@ -96,6 +110,7 @@ def get_matriz(db: Session, id_rol: int, id_modulo: int, id_usuario: int, id_emp
         resultado.append({
             "id_menu": f.id_menu,
             "nombre": f.nombre,
+            "ubicacion": _ubicacion_menu(carpetas, f.id_padre),
             "acciones": [
                 {
                     "id_menu_permiso": mp.id_menu_permiso,

@@ -5,6 +5,7 @@ from app.modules.contabilidad.auxiliares import model_auxiliar
 from app.modules.contabilidad.common import validar_padre, error_validacion, obtener_en_empresa, tiene_hijos
 from app.modules.contabilidad.auxiliares import model_auxiliar
 from app.modules.contabilidad.rubros import model_rubro
+from app.modules.contabilidad.confcontable.model_confcontable import ConfContable
 from . import model_cuenta, schema_cuenta
 
 Modelo = model_cuenta.CuentaContable
@@ -74,7 +75,35 @@ def get_combo(db: Session, id_emp: int, solo_imputables: bool = False):
     query = db.query(Modelo).filter(Modelo.id_emp == id_emp, Modelo.activo == True)
     if solo_imputables:
         query = query.filter(model_cuenta.CuentaContable.imputable == True)
-    return query.order_by(Modelo.codigo).all()
+    items = query.order_by(Modelo.codigo).all()
+
+    # Contexto de cada cuenta (auxiliar y rubro) en dos consultas, sin N+1
+    auxiliares = {a.id: a for a in db.query(model_auxiliar.AuxiliarContable).filter(
+        model_auxiliar.AuxiliarContable.id_emp == id_emp).all()}
+    rubros = {r.id: r.nombre for r in db.query(model_rubro.Rubro).filter(model_rubro.Rubro.id_emp == id_emp).all()}
+    conf = db.query(ConfContable).filter(ConfContable.id_emp == id_emp).first()
+    usa_cc = bool(conf and conf.usa_centro_costo)
+    usa_neg = bool(conf and conf.usa_negocio)
+    for item in items:
+        aux = auxiliares.get(item.id_auxiliar)
+        item.cod_auxiliar = aux.codigo if aux else None
+        item.nom_auxiliar = aux.nombre if aux else None
+        item.tipo_auxiliar = aux.tipo if aux else None
+        item.es_disponible = bool(aux.es_disponible) if aux else False
+        item.es_conciliable = bool(aux.es_conciliable) if aux else False
+        item.nom_rubro = rubros.get(item.id_rubro)
+        # Exigencias efectivas (spec comprobante-manual 4.4): la cuenta solo sobreescribe CC y negocio
+        item.exige_tercero = bool(aux and aux.analiza_titular)
+        item.tipo_titular = aux.tipo_titular if aux and aux.analiza_titular else None
+        item.exige_documento = bool(aux and aux.analiza_documento)
+        item.exige_vencimiento = bool(aux and aux.analiza_vencimiento)
+        # Atributos con otro nombre: exige_centro_costo / exige_negocio son columnas mapeadas de la cuenta
+        # (nullable = "hereda del auxiliar") y no deben tocarse aqui
+        item.requiere_centro_costo = usa_cc and bool(
+            item.exige_centro_costo if item.exige_centro_costo is not None else (aux.exige_centro_costo if aux else False))
+        item.requiere_negocio = usa_neg and bool(
+            item.exige_negocio if item.exige_negocio is not None else (aux.exige_negocio if aux else False))
+    return items
 
 
 def create(db: Session, obj: schema_cuenta.CuentaContableCreate, id_emp: int):

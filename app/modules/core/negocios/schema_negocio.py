@@ -91,6 +91,7 @@ class TipoProductoSchema(BaseModel):
     id: Optional[int] = Field(alias="id")
     cod_servicio: str = Field(alias="codServicio", max_length=20)
     nom_servicio: str = Field(alias="nomServicio", max_length=50)
+    maneja_inventario: bool = Field(True, alias="manejaInventario")
 
     model_config = ConfigDict(
         from_attributes=True,  

@@ -3,6 +3,11 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from . import repository_confcompras, schema_confcompras
 from app.core.auth import security
+from app.core.auth.permisos import verificar_permiso
+
+# Codigo del formulario en md_menu (matriz de permisos). Solo se exige al guardar: la lectura la
+# usan tambien las pantallas de proceso (ventas, compras).
+MENU_CODIGO = "COM_CONF"
 
 router = APIRouter(
     prefix="/compras/confcompras",
@@ -30,6 +35,7 @@ def guardar_confcompras(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Guarda la configuracion de compras (single round-trip)."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
     repository_confcompras.upsert_confcompras(db, contexto.id_emp, obj)
     return {
         "status": "success",

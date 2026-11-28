@@ -3,7 +3,7 @@
 from decimal import Decimal
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 class NumeradorResponse(BaseModel):
     next_value: int
@@ -31,4 +31,8 @@ class StockDisponibleResponse(BaseModel):
     precio: Decimal
     impuesto : int
     porcentaje : Decimal
+    # false = servicio: la venta no le pide ni valida stock
+    maneja_inventario: bool = Field(True, alias="manejaInventario")
+
+    model_config = ConfigDict(populate_by_name=True)
  

@@ -1,6 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, Json, model_validator
 from typing import List, Optional, Dict, Any
 from datetime import date, datetime
+from decimal import Decimal
 
 #Esquema para leer la varaiable Logs
 class LogEntry(BaseModel):
@@ -25,7 +26,14 @@ class ArticulosBase(BaseModel):
     id_tiposervicio: int = Field(alias="idTipoService") 
     id_impuesto: Optional[int] = Field(None, alias="idImpuesto")
     id_ref: Optional[int] = Field(None, alias="idRef")
-    activo_stock: bool = Field(alias="activoStock")
+    # En desuso: el cliente puede no mandarlo y el valor recibido se ignora (siempre se guarda false)
+    activo_stock: bool = Field(False, alias="activoStock")
+    # "Activo" del articulo en pantalla: true = se ofrece en venta
+    activo_comercial: bool = Field(True, alias="activoComercial")
+    # Solo servicios: precio de venta en la lista general activa de la empresa (en la convencion de la lista,
+    # con o sin IVA segun m_confcomercial.precio_incluye_iva). Al guardar, un valor distinto al actual se registra
+    # como ajuste de precio; vacio = no cambia nada ("precio por acuerdo"). Al leer trae el precio vigente.
+    precio: Optional[Decimal] = Field(None, alias="precio", ge=0)
     maneja_lote: bool = Field(False, alias="manejaLote")
     stock_min: Optional[int]  = Field(alias="stockMin")
     stock_max: Optional[int]  = Field(alias="stockMax")
@@ -78,6 +86,8 @@ class ArticuloSearchCodigoBarra(BaseModel):
     cod_articulo: str = Field(alias="codArticulo", max_length=20)
     nom_articulo: str = Field(alias="nomArticulo", max_length=80)
     maneja_lote: bool = Field(False, alias="manejaLote")
+    # false = servicio: las pantallas de venta no le piden ni validan stock
+    maneja_inventario: bool = Field(True, alias="manejaInventario")
 
     class Config:
         from_attributes = True
@@ -87,6 +97,7 @@ class ArticuloSearchCodigoStock(BaseModel):
     cod_articulo: str = Field(alias="codArticulo", max_length=20)
     nom_articulo: str = Field(alias="nomArticulo", max_length=80)
     maneja_lote: bool = Field(False, alias="manejaLote")
+    maneja_inventario: bool = Field(True, alias="manejaInventario")
 
     class Config:
         from_attributes = True
@@ -112,7 +123,8 @@ class ArticuloPaginacion(BaseModel):
     id_articulo: int
     cod_articulo: str = Field(alias="codArticulo")
     nom_articulo: str = Field(alias="nomArticulo")
-    activo_stock: bool = Field(alias="activoStock")
+    activo_stock: bool = Field(False, alias="activoStock")
+    activo_comercial: bool = Field(True, alias="activoComercial")
     maneja_lote: bool = Field(False, alias="manejaLote")
 
     # Campos aplanados

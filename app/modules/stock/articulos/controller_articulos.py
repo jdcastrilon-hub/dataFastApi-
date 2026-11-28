@@ -13,6 +13,14 @@ from app.core.auth.permisos import verificar_permiso
 # es solo para el chequeo de permiso; el que se persiste en m_articulos.id_emp se
 # deriva del negocio seleccionado (ver repository_articulos._obtener_negocio).
 MENU_CODIGO = "INV_ART"
+# Los articulos de servicio (tipo que no maneja inventario) se administran desde Comercial, con su
+# propio permiso: un usuario de Inventario no crea ni edita servicios, y al reves.
+MENU_SERVICIOS = "VEN_SERV"
+
+
+def _menu_del_tipo(db: Session, id_tiposervicio: int) -> str:
+    """Formulario de md_menu (matriz de permisos) que gobierna a los articulos de ese tipo."""
+    return MENU_CODIGO if repository_articulos.tipo_maneja_inventario(db, id_tiposervicio) else MENU_SERVICIOS
 
 router = APIRouter(
     prefix="/bodega/articulos",
@@ -23,9 +31,10 @@ def list_bodegas_paginacion(
     page: int = Query(0, ge=0),
     size: int = Query(10, ge=1),
     texto: str = Query(None),
+    maneja_inventario: bool | None = Query(None),
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
-    return repository_articulos.get_articulos_paginated(db, page, size, contexto.id_emp, texto)
+    return repository_articulos.get_articulos_paginated(db, page, size, contexto.id_emp, texto, maneja_inventario)
 
 @router.get("/manejaLotes", response_model=bool)
 def existe_articulo_con_lote(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
@@ -45,16 +54,19 @@ def obtener_bodega(id_articulo: int, db: Session = Depends(get_db), contexto: se
 @router.get("/searchCodigoBarra", response_model=List[schema_articulos.ArticuloSearchCodigoBarra])
 def search_articulos(
     query: str,
+    solo_vendibles: bool = Query(False),
+    solo_inventariables: bool = Query(False),
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
-    return repository_articulos.find_codigoBarra_by_query(db, query, contexto.id_emp)
+    return repository_articulos.find_codigoBarra_by_query(db, query, contexto.id_emp, solo_vendibles, solo_inventariables)
 
 @router.get("/searchCodigoStock", response_model=List[schema_articulos.ArticuloSearchCodigoStock])
 def search_articulos(
     query: str,
+    solo_inventariables: bool = Query(False),
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
-    return repository_articulos.find_articulos_by_query(db, query, contexto.id_emp)
+    return repository_articulos.find_articulos_by_query(db, query, contexto.id_emp, solo_inventariables)
 
 #Validar si existe un codigo de barra para un articulo
 @router.get("/searchArticuloByCodigoBarra", response_model=schema_articulos.GeneracionCodigoBarra)
@@ -99,7 +111,7 @@ def reservar_lote(id_articulo: int, codigo_lote: str, db: Session = Depends(get_
 @router.post("/save")
 def save_articulo(articulo: schema_articulos.ArticuloCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Crea una nueva bodega y retorna el objeto con su ID generado."""
-    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "CREAR")
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, _menu_del_tipo(db, articulo.id_tiposervicio), "CREAR")
     repository_articulos.create_articulo(db=db, obj=articulo)
     return {
             "status": "success",
@@ -111,7 +123,12 @@ def save_articulo(articulo: schema_articulos.ArticuloCreate, db: Session = Depen
 @router.put("/edit/{id_articulo}")
 def actualizar_articulo(id_articulo: int, articulo: schema_articulos.ArticuloCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Actualiza los datos de una bodega existente."""
-    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
+    # Del articulo de la empresa activa (404 si no es suyo): se pide el permiso del tipo actual y del tipo nuevo
+    actual = repository_articulos.get_articulo(db, id_articulo=id_articulo, id_emp=contexto.id_emp)
+    if actual is None:
+        raise HTTPException(status_code=404, detail="Articulo no encontrado")
+    for menu in {_menu_del_tipo(db, actual.id_tiposervicio), _menu_del_tipo(db, articulo.id_tiposervicio)}:
+        verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, menu, "EDITAR")
     repository_articulos.update_articulo(db, id_articulo=id_articulo, obj=articulo)
     return {
                 "status": "success",
@@ -122,7 +139,10 @@ def actualizar_articulo(id_articulo: int, articulo: schema_articulos.ArticuloCre
 @router.delete("/delete/{id_articulo}", status_code=status.HTTP_204_NO_CONTENT)
 def eliminar_bodega(id_articulo: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Elimina un artiulo del sistema."""
-    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "ELIMINAR")
+    actual = repository_articulos.get_articulo(db, id_articulo=id_articulo, id_emp=contexto.id_emp)
+    if actual is None:
+        raise HTTPException(status_code=404, detail="Articulo no encontrada")
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, _menu_del_tipo(db, actual.id_tiposervicio), "ELIMINAR")
     success = repository_articulos.delete_articulo(db, id_articulo=id_articulo)
     if not success:
         raise HTTPException(status_code=404, detail="Articulo no encontrada")
