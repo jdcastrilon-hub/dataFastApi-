@@ -14,7 +14,7 @@ class BodegaBase(BaseModel):
     id_sucursal: int = Field(alias="idSucursal")
     cod_bodega: Optional[str] = Field(alias="codBodega", max_length=20, default=None)
     nom_bodega: str = Field(alias="nomBodega", max_length=80)
-    principal: str = Field(alias="bodegaPrincipal", max_length=2, description="SI/NO o S/N")
+    principal: bool = Field(alias="bodegaPrincipal")
     tiene_ubicaciones: str = Field(alias="manejaUbicaciones", max_length=2)
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod",default=None)
@@ -30,7 +30,7 @@ class BodegaPaginacion(BaseModel):
     id : int
     cod_bodega: str = Field(alias="codBodega", max_length=20)
     nom_bodega: str = Field(alias="nomBodega", max_length=80)
-    principal: str = Field(alias="bodegaPrincipal", max_length=2, description="SI/NO o S/N")
+    principal: bool = Field(alias="bodegaPrincipal")
     tiene_ubicaciones: str = Field(alias="manejaUbicaciones", max_length=2)
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod",default=None)

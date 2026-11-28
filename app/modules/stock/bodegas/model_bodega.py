@@ -12,7 +12,7 @@ class Bodega(Base):
     id_sucursal = Column(Integer,ForeignKey("public.m_sucursales.id"),  nullable=False)
     cod_bodega = Column(String(20), nullable=False)
     nom_bodega = Column(String(80), nullable=False)
-    principal = Column(String(2), nullable=False)
+    principal = Column(Boolean, nullable=False, default=False)
     tiene_ubicaciones = Column(String(2), nullable=False)
     activo = Column(Boolean, nullable=False)
     logs = Column(JSON, nullable=True)
