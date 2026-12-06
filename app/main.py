@@ -1,4 +1,5 @@
 import os
+import re
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request , status
 from fastapi.exceptions import RequestValidationError
@@ -99,19 +100,40 @@ async def lifespan(_app: FastAPI):
         detener.set()
 
 
-app = FastAPI(title="Mi ERP API", description=DESCRIPCION_API, swagger_ui_parameters=SWAGGER_UI_PARAMETERS, lifespan=lifespan)
+# ENTORNO=produccion en el servidor; cualquier otro valor (o ninguno) es desarrollo
+EN_PRODUCCION = os.getenv("ENTORNO", "desarrollo").strip().lower() == "produccion"
 
-# Origen(es) de entrada permitidos: localhost, o cualquier IP de red privada
-# (192.168.x.x / 10.x.x.x / 172.16-31.x.x) en el puerto 4200 - permite acceder
-# desde otro PC de la misma red local sin tener que hardcodear una IP puntual
-# que cambia con el DHCP.
-ORIGIN_PATTERN = r"^http://(localhost|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):4200$"
+app = FastAPI(title="Mi ERP API", description=DESCRIPCION_API, swagger_ui_parameters=SWAGGER_UI_PARAMETERS, lifespan=lifespan,
+              # En produccion la documentacion automatica no se publica
+              docs_url=None if EN_PRODUCCION else "/docs",
+              redoc_url=None if EN_PRODUCCION else "/redoc",
+              openapi_url=None if EN_PRODUCCION else "/openapi.json")
 
+# Origenes (direcciones de las pantallas) que pueden llamar a la API:
+# - CORS_ORIGINS: lista separada por comas, p. ej. https://app.nekoor.com. Es lo unico que se
+#   acepta en produccion.
+# - Solo en desarrollo, ademas: localhost o cualquier IP de red privada (192.168.x.x / 10.x.x.x /
+#   172.16-31.x.x) en el puerto 4200 - permite acceder desde otro PC de la misma red local sin
+#   hardcodear una IP que cambia con el DHCP.
+_ORIGEN_DESARROLLO = r"http://(localhost|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):4200"
+
+
+def _patron_origenes() -> str:
+    permitidos = [re.escape(o.strip().rstrip("/")) for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+    if not EN_PRODUCCION:
+        permitidos.append(_ORIGEN_DESARROLLO)
+    if not permitidos:
+        raise RuntimeError("En produccion falta la variable de entorno CORS_ORIGINS (ver .env.example)")
+    return "^(" + "|".join(permitidos) + ")$"
+
+
+ORIGIN_PATTERN = _patron_origenes()
 # exeptiones del sistema
 add_exception_handlers(app, allowed_origin_pattern=ORIGIN_PATTERN)
 
 # Swagger por modulo: /docs/stock, /docs/compras, ... (ver app/docs_modulos.py)
-add_docs_por_modulo(app)
+if not EN_PRODUCCION:
+    add_docs_por_modulo(app)
 
 # Registrar los módulos (Como si fueran Controllers en Spring)
 #app.include_router(stock_router)

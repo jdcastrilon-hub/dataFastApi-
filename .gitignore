@@ -8,3 +8,6 @@ venv/
 .vscode/
 backups/
 *.log
+
+# Archivo generado por scripts/generar_base_produccion.py (se genera al crear un entorno nuevo)
+deploy/base_produccion.sql

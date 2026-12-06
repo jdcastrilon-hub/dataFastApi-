@@ -1,4 +1,5 @@
 import os
+import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Union
@@ -28,17 +29,19 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 480  # 8 Horas de jornada laboral
 # El tokenUrl apunta al endpoint donde se hace el login
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="core/usuarios/login")
 
-# Clave interna fija para endpoints de uso exclusivo por Postman (mantenimiento
-# de plataforma: agregar formularios al menu, creacion de empresas, etc.) - no
+# Clave interna para endpoints de uso exclusivo por Postman (mantenimiento de
+# plataforma: agregar formularios al menu, creacion de empresas, etc.) - no
 # requieren sesion de usuario ni JWT, no se llaman desde el frontend. Una sola
 # clave compartida entre todos esos endpoints (no una por endpoint), asi el
-# environment de Postman solo necesita una entrada. Hardcodeada aqui (no en
-# .env) - es el mismo criterio que ya traia este secreto desde antes, movida
-# de controller_menu.py sin cambiar su valor.
-CLAVE_ADMIN_INTERNA = "ZQv6Ae_b97ZNmZKU7uh0nBsC5dQypIXZy84SV_j9Xy8"
+# environment de Postman solo necesita una entrada. Viene de la variable de
+# entorno ADMIN_KEY (cada entorno, desarrollo y produccion, usa la suya): nunca
+# se escribe en el codigo.
+CLAVE_ADMIN_INTERNA = os.getenv("ADMIN_KEY")
+if not CLAVE_ADMIN_INTERNA:
+    raise RuntimeError("Falta la variable de entorno ADMIN_KEY (ver .env.example)")
 
 def verificar_clave_admin_interna(x_admin_key: str = Header(...)):
-    if x_admin_key != CLAVE_ADMIN_INTERNA:
+    if not secrets.compare_digest(x_admin_key.encode("utf-8"), CLAVE_ADMIN_INTERNA.encode("utf-8")):
         raise HTTPException(status_code=403, detail="Clave de administracion invalida")
 
 def verificar_password(plain_password: str, hashed_password: str) -> bool:

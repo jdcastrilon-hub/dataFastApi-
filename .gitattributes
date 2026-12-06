@@ -1,0 +1,3 @@
+# Estos archivos se ejecutan en Linux (contenedores): siempre con saltos de linea LF
+*.sh text eol=lf
+Dockerfile text eol=lf

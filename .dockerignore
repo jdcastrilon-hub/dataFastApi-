@@ -1,0 +1,18 @@
+# Lo que NO debe entrar en la imagen: secretos, datos y archivos de desarrollo
+.env
+.env.*
+!.env.example
+venv/
+.venv/
+__pycache__/
+*.pyc
+backups/
+*.log
+tests/
+.git/
+.gitignore
+.vscode/
+pytest.ini
+requirements-dev.txt
+Dockerfile
+.dockerignore
