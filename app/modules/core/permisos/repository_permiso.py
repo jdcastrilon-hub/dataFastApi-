@@ -209,6 +209,7 @@ def get_modulos_empresa(db: Session, id_emp: int):
     return [
         {
             "id_modulo": m.id_modulo,
+            "codigo": m.codigo,
             "nombre": m.nombre,
             "activo": m.id_modulo not in deshabilitados
         }

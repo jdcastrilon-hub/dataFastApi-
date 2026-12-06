@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, LargeBinary, PrimaryKeyConstraint, String, JSON, DateTime
+from sqlalchemy import Boolean, Column, ForeignKey, ForeignKeyConstraint, Integer, LargeBinary, PrimaryKeyConstraint, String, JSON, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -63,11 +63,15 @@ class EmpresaXUser(Base):
     __tablename__ = 'md_empresaxuser'
     __table_args__ = (
         PrimaryKeyConstraint('id_usuario', 'id_emp', name='md_empresaxuser_pkey'),
+        # La persona del usuario EN esta empresa: tiene que ser de la misma empresa (como clientes y proveedores)
+        ForeignKeyConstraint(['id_emp', 'id_persona'], ['public.m_personas.id_emp', 'public.m_personas.id_persona'],
+                             name='fk_empresaxuser_persona_emp'),
         {'schema': 'public'}  # Opcional: define el esquema si es necesario
     )
 
     id_usuario = Column(Integer, ForeignKey('public.md_usuarios.id_usuario', onupdate='NO ACTION', ondelete='NO ACTION'), nullable=False)
     id_emp = Column(Integer, ForeignKey('public.md_empresas.id_emp', onupdate='NO ACTION', ondelete='NO ACTION'), nullable=False)
     activo = Column(Boolean, default=True)
+    id_persona = Column(Integer, nullable=False)
 
     empresa = relationship("Empresa", back_populates="usuarios")

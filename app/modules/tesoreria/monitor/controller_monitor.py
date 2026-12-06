@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from . import repository_monitor, schema_monitor
 from app.core.auth import security
+from app.modules.core.informes.repository_informe import verificar_informe
+from app.core.auth.permisos import verificar_permiso
 
 router = APIRouter(
     prefix="/tesoreria/monitor",
@@ -15,6 +17,7 @@ router = APIRouter(
 
 @router.get("/filtros", response_model=schema_monitor.FiltrosTesoreria)
 def filtros(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, "TES_MON", "VER")
     return repository_monitor.get_filtros(db, contexto.id_emp)
 
 
@@ -32,6 +35,7 @@ def get_movimientos(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_MOV_TESORERIA.VER")
     return repository_monitor.get_movimientos(
         db, contexto.id_emp, fecha_inicial, fecha_final, tipo_cuenta,
         id_caja, id_banco, id_mediopago, vista, page, size
@@ -50,6 +54,7 @@ def exportar_movimientos(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_MOV_TESORERIA.EXPORTAR")
     filas = repository_monitor.get_movimientos_export_data(
         db, contexto.id_emp, fecha_inicial, fecha_final, tipo_cuenta,
         id_caja, id_banco, id_mediopago, vista

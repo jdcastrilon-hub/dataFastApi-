@@ -2,6 +2,8 @@ from fastapi import HTTPException
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session, joinedload
 from . import model_rol, schema_rol
+from app.modules.core.usuarios import repository_acceso
+from app.modules.core.informes import repository_plantilla
 
 MAX_LOGS_AUDITORIA = 10
 
@@ -103,7 +105,15 @@ def _validar_un_rol_por_usuario(db: Session, id_emp: int, id_rol_actual: int | N
             )
 
 
-def create_rol(db: Session, obj: schema_rol.RolCreate):
+def _usuarios_de_la_empresa(db: Session, usuarios: list, id_emp: int) -> list:
+    """Descarta en silencio los usuarios sin relacion con la empresa (mismo
+    criterio defensivo que repository_usuario._sincronizar_roles_sucursales)."""
+    propios = repository_acceso.ids_con_relacion(db, [u.id_usuario for u in usuarios], id_emp)
+    return [u for u in usuarios if u.id_usuario in propios]
+
+
+def create_rol(db: Session, obj: schema_rol.RolCreate, id_actor: int | None = None):
+    obj.usuarios = _usuarios_de_la_empresa(db, obj.usuarios, obj.id_emp)
     logs_dict = _limitar_logs([log.model_dump() for log in obj.logs])
 
     _validar_un_rol_por_usuario(db, obj.id_emp, None, obj.usuarios)
@@ -125,6 +135,11 @@ def create_rol(db: Session, obj: schema_rol.RolCreate):
     for usuario in obj.usuarios:
         db.add(model_rol.RolXUsuario(id_rol=db_rol.id_rol, id_usuario=usuario.id_usuario))
 
+    # Quien entra a un rol toma su plantilla de informes (un rol nuevo todavia no tiene)
+    for usuario in obj.usuarios:
+        repository_plantilla.aplicar_cambio_de_rol(
+            db, usuario.id_usuario, obj.id_emp, None, db_rol.id_rol, id_actor)
+
     db.commit()
     db.refresh(db_rol)
     return db_rol
@@ -135,6 +150,7 @@ def update_rol(db: Session, id_rol: int, id_emp: int, id_usuario: int, obj: sche
     if not db_rol:
         raise HTTPException(status_code=404, detail="Rol no encontrado")
 
+    obj.usuarios = _usuarios_de_la_empresa(db, obj.usuarios, id_emp)
     _validar_un_rol_por_usuario(db, id_emp, id_rol, obj.usuarios)
 
     db_rol.codigo = obj.codigo
@@ -144,11 +160,22 @@ def update_rol(db: Session, id_rol: int, id_emp: int, id_usuario: int, obj: sche
     db_rol.logs = _limitar_logs([log.model_dump() for log in obj.logs])
     db_rol.fecha_mod = obj.fecha_mod
 
+    # Se leen ANTES de borrar: solo quien entra o sale del rol cambia sus informes
+    anteriores = {f.id_usuario for f in db.query(model_rol.RolXUsuario.id_usuario)
+                  .filter(model_rol.RolXUsuario.id_rol == id_rol)}
+
     # Reemplaza los usuarios asignados (borrar e reinsertar, igual que conceptos/cajas)
     db.query(model_rol.RolXUsuario).filter(model_rol.RolXUsuario.id_rol == id_rol).delete()
     db.flush()
     for usuario in obj.usuarios:
         db.add(model_rol.RolXUsuario(id_rol=id_rol, id_usuario=usuario.id_usuario))
+
+    if not db_rol.es_superadmin:
+        nuevos = {u.id_usuario for u in obj.usuarios}
+        for id_sale in sorted(anteriores - nuevos):
+            repository_plantilla.aplicar_cambio_de_rol(db, id_sale, id_emp, id_rol, None, id_usuario)
+        for id_entra in sorted(nuevos - anteriores):
+            repository_plantilla.aplicar_cambio_de_rol(db, id_entra, id_emp, None, id_rol, id_usuario)
 
     db.commit()
     db.refresh(db_rol)
@@ -163,7 +190,12 @@ def delete_rol(db: Session, id_rol: int, id_emp: int, id_usuario: int):
     if db_rol.es_protegido:
         raise HTTPException(status_code=400, detail="Este rol es la base de la empresa y no se puede eliminar")
 
-    db.delete(db_rol)  # cascade borra md_usuarioxrol
+    # Sus usuarios se quedan sin rol: tambien sin los informes que venian con el
+    if not db_rol.es_superadmin:
+        for fila in db.query(model_rol.RolXUsuario.id_usuario).filter(model_rol.RolXUsuario.id_rol == id_rol).all():
+            repository_plantilla.aplicar_cambio_de_rol(db, fila.id_usuario, id_emp, id_rol, None, id_usuario)
+
+    db.delete(db_rol)  # cascade borra md_usuarioxrol y la plantilla del rol
     db.commit()
     return db_rol
 

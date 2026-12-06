@@ -10,6 +10,7 @@ from app.core.auth import security
 
 # Sin /filtros: el unico catalogo del informe (estado del contrato) es fijo, y
 # los clientes se buscan con el combo-cliente ya existente.
+from app.modules.core.informes.repository_informe import verificar_informe
 router = APIRouter(
     prefix="/prestamos/monitor",
     tags=["Prestamos - Monitor"])
@@ -26,6 +27,7 @@ def get_contratos(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_CONTRATOS.VER")
     return repository_monitor.get_contratos(
         db, contexto.id_emp, fecha_inicial, fecha_final, estado, clientes, page, size
     )
@@ -40,6 +42,7 @@ def exportar_contratos(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_CONTRATOS.EXPORTAR")
     filas = repository_monitor.get_contratos_export_data(
         db, contexto.id_emp, fecha_inicial, fecha_final, estado, clientes
     )

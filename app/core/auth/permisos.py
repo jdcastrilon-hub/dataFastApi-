@@ -5,6 +5,7 @@ from app.modules.core.roles.repository_rol import usuario_es_superadmin
 from app.modules.core.permisos.model_permiso import RolPermiso, MenuPermiso, Permiso
 from app.modules.core.permisos.repository_permiso import modulo_habilitado_para_empresa
 from app.modules.core.menus.model_menu import Menu
+from app.modules.core.usuarios import repository_acceso
 
 """
 Chequeo de autorizacion a nivel de accion (Crear/Editar/Eliminar), para usar en
@@ -15,6 +16,11 @@ ya que leer no modifica nada.
 """
 
 def usuario_tiene_permiso(db: Session, id_usuario: int, id_emp: int, menu_codigo: str, accion: str) -> bool:
+    # Los endpoints antiguos reciben id_emp del cliente: sin acceso activo a esa
+    # empresa no vale ningun rol, ni siquiera el de superadmin
+    if not repository_acceso.tiene_acceso_activo(db, id_usuario, id_emp):
+        return False
+
     if usuario_es_superadmin(db, id_usuario, id_emp):
         return True
 

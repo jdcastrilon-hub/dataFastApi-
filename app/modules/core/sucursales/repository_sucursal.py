@@ -5,7 +5,7 @@ from app.modules.stock.bodegas import model_bodega
 from app.modules.comercial.documentos import model_docum
 from app.modules.comercial.mediopago import model_medio
 from app.modules.comercial.cajas import model_cajas
-from app.modules.core.usuarios import model_usuario
+from app.modules.core.usuarios import model_usuario, repository_acceso
 
 MAX_LOGS_AUDITORIA = 10
 
@@ -135,6 +135,13 @@ def get_sucursales_by_cajas(db: Session, id_empresa: int, usuario: str = None):
         
     return sucursales
 
+def _usuarios_de_la_empresa(db: Session, usuarios: list, id_emp: int) -> list:
+    """Descarta en silencio los usuarios sin relacion con la empresa (mismo
+    criterio defensivo que repository_usuario._sincronizar_roles_sucursales)."""
+    propios = repository_acceso.ids_con_relacion(db, [u.id_usuario for u in usuarios], id_emp)
+    return [u for u in usuarios if u.id_usuario in propios]
+
+
 def create_sucursal(db: Session, obj: schema_sucursal.SucursalCreate):
     logs_dict = _limitar_logs([log.model_dump() for log in obj.logs])
 
@@ -152,7 +159,7 @@ def create_sucursal(db: Session, obj: schema_sucursal.SucursalCreate):
     db.add(db_sucursal)
     db.flush()
 
-    for usuario in obj.usuarios:
+    for usuario in _usuarios_de_la_empresa(db, obj.usuarios, obj.id_emp):
         db.add(model_sucursal.SucursalXUsuario(id_sucursal=db_sucursal.id, id_usuario=usuario.id_usuario))
 
     db.commit()
@@ -179,7 +186,7 @@ def update_sucursal(db: Session, id_sucursal: int, id_emp: int, obj: schema_sucu
     # Reemplaza los usuarios asignados (borrar e reinsertar, igual que roles/conceptos)
     db.query(model_sucursal.SucursalXUsuario).filter(model_sucursal.SucursalXUsuario.id_sucursal == id_sucursal).delete()
     db.flush()
-    for usuario in obj.usuarios:
+    for usuario in _usuarios_de_la_empresa(db, obj.usuarios, id_emp):
         db.add(model_sucursal.SucursalXUsuario(id_sucursal=id_sucursal, id_usuario=usuario.id_usuario))
 
     db.commit()

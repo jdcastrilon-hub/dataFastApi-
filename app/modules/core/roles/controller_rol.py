@@ -4,6 +4,10 @@ from app.database import get_db
 from . import repository_rol, schema_rol
 from app.modules.core.usuarios import model_usuario
 from app.core.auth import security
+from app.core.auth.permisos import verificar_permiso
+
+# Codigo del formulario en md_menu (matriz de permisos)
+MENU_CODIGO = "ADM_ROL"
 
 router = APIRouter(
     prefix="/core/roles",
@@ -42,8 +46,9 @@ def crear_rol(rol: schema_rol.RolCreate, db: Session = Depends(get_db), contexto
     """Crea un nuevo rol. No se atrapa la excepcion aqui a proposito: los errores
     de integridad (ej. codigo duplicado en la misma empresa) los resuelve el
     manejador global con un mensaje amigable."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "CREAR")
     rol.id_emp = contexto.id_emp  # la empresa sale del token, no del body
-    repository_rol.create_rol(db=db, obj=rol)
+    repository_rol.create_rol(db=db, obj=rol, id_actor=contexto.usuario.id_usuario)
     return {
         "status": "success",
         "message": "Rol creado exitosamente",
@@ -53,6 +58,7 @@ def crear_rol(rol: schema_rol.RolCreate, db: Session = Depends(get_db), contexto
 @router.put("/edit/{id_rol}")
 def actualizar_rol(id_rol: int, rol: schema_rol.RolCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Edita un rol existente (ver nota en crear_rol sobre el manejo de errores)."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
     rol.id_emp = contexto.id_emp
     repository_rol.update_rol(db=db, id_rol=id_rol, id_emp=contexto.id_emp, id_usuario=contexto.usuario.id_usuario, obj=rol)
     return {
@@ -64,6 +70,7 @@ def actualizar_rol(id_rol: int, rol: schema_rol.RolCreate, db: Session = Depends
 @router.delete("/delete/{id_rol}", status_code=status.HTTP_204_NO_CONTENT)
 def eliminar_rol(id_rol: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Elimina un rol del sistema."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "ELIMINAR")
     success = repository_rol.delete_rol(db, id_rol=id_rol, id_emp=contexto.id_emp, id_usuario=contexto.usuario.id_usuario)
     if not success:
         raise HTTPException(status_code=404, detail="Rol no encontrado")

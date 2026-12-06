@@ -5,8 +5,12 @@ from app.database import get_db
 from . import repository_sucursal, schema_sucursal
 from app.modules.core.usuarios import model_usuario
 from app.core.auth import security
+from app.core.auth.permisos import verificar_permiso
 from app.modules.core.roles.repository_rol import usuario_es_superadmin
 
+
+# Codigo del formulario en md_menu (matriz de permisos)
+MENU_CODIGO = "ADM_SUC"
 
 router = APIRouter(
     prefix="/core/sucursal",
@@ -37,6 +41,7 @@ def crear_sucursal(sucursal: schema_sucursal.SucursalCreate, db: Session = Depen
     """Crea una nueva sucursal. No se atrapa la excepcion aqui a proposito: los errores
     de integridad (ej. codigo duplicado en la misma empresa) los resuelve el
     manejador global con un mensaje amigable."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "CREAR")
     sucursal.id_emp = contexto.id_emp  # la empresa sale del token, no del body
     repository_sucursal.create_sucursal(db=db, obj=sucursal)
     return {
@@ -48,6 +53,7 @@ def crear_sucursal(sucursal: schema_sucursal.SucursalCreate, db: Session = Depen
 @router.put("/edit/{id_sucursal}")
 def actualizar_sucursal(id_sucursal: int, sucursal: schema_sucursal.SucursalCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Edita una sucursal existente (ver nota en crear_sucursal sobre el manejo de errores)."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
     sucursal.id_emp = contexto.id_emp
     db_actual = repository_sucursal.update_sucursal(db, id_sucursal=id_sucursal, id_emp=contexto.id_emp, obj=sucursal)
     if db_actual is None:
@@ -61,6 +67,7 @@ def actualizar_sucursal(id_sucursal: int, sucursal: schema_sucursal.SucursalCrea
 @router.delete("/delete/{id_sucursal}", status_code=status.HTTP_204_NO_CONTENT)
 def eliminar_sucursal(id_sucursal: int, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Elimina una sucursal del sistema."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "ELIMINAR")
     success = repository_sucursal.delete_sucursal(db, id_sucursal=id_sucursal, id_emp=contexto.id_emp)
     if not success:
         raise HTTPException(status_code=404, detail="Sucursal no encontrada")

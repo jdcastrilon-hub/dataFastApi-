@@ -10,7 +10,8 @@ from sqlalchemy.exc import IntegrityError, DataError
 from . import model_empresa, schema_empresa
 from app.exceptions import TransaccionValidationError
 from app.modules.core.roles import model_rol
-from app.modules.core.usuarios import model_usuario
+from app.modules.core.usuarios import model_usuario, repository_usuario
+from app.modules.compras.personas import modelo_personas
 
 MAX_LOGS_AUDITORIA = 10
 
@@ -138,6 +139,10 @@ def create_empresa(db: Session, obj: schema_empresa.EmpresaCreate):
         db.add(bd_empresa)
         db.flush()  # necesitamos bd_empresa.id_emp
 
+        # logs/fecha_mod de los roles = los de la empresa (mismo criterio que el SP
+        # con los maestros): RolBase.logs es obligatorio en el response, un NULL
+        # rompe la apertura del registro en la app.
+        logs_empresa = bd_empresa.logs or []
         bd_rol = model_rol.Rol(
             id_emp=bd_empresa.id_emp,
             codigo="SUPERADMIN",
@@ -145,6 +150,8 @@ def create_empresa(db: Session, obj: schema_empresa.EmpresaCreate):
             descripcion="Rol de administracion total, creado automaticamente al provisionar la empresa",
             activo=True,
             es_superadmin=True,
+            logs=logs_empresa,
+            fecha_mod=bd_empresa.fecha_mod,
         )
         db.add(bd_rol)
         db.flush()  # necesitamos bd_rol.id_rol
@@ -164,6 +171,8 @@ def create_empresa(db: Session, obj: schema_empresa.EmpresaCreate):
             descripcion="Rol base de la empresa, sin permisos precargados - se configura desde Permisos",
             activo=True,
             es_protegido=True,
+            logs=logs_empresa,
+            fecha_mod=bd_empresa.fecha_mod,
         ))
 
         # El usuario administrador debe preexistir - no se crea aqui ni se
@@ -175,7 +184,13 @@ def create_empresa(db: Session, obj: schema_empresa.EmpresaCreate):
         ).first()
         id_usuario = usuario_db.id_usuario if usuario_db else None
 
-        db.add(model_empresa.EmpresaXUser(id_usuario=id_usuario, id_emp=bd_empresa.id_emp, activo=True))
+        # Su persona en la empresa nueva: la que ya tenga con ese documento o una copia de la de origen
+        id_persona = None
+        if usuario_db:
+            origen = db.get(modelo_personas.Persona, usuario_db.id_persona)
+            id_persona = repository_usuario.persona_para_empresa(db, bd_empresa.id_emp, origen)
+
+        db.add(model_empresa.EmpresaXUser(id_usuario=id_usuario, id_emp=bd_empresa.id_emp, activo=True, id_persona=id_persona))
         db.add(model_rol.RolXUsuario(id_usuario=id_usuario, id_rol=bd_rol.id_rol))
 
         # Catalogos base de arranque (estados/unidades/motivos de ajuste/tipos de

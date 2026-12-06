@@ -1,6 +1,23 @@
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from . import model_ajusteprecio, schema_ajusteprecio
+from app.modules.comercial.listaprecio import model_listaprecio
+from app.modules.stock.articulos import model_articulos
+
+
+def _validar_empresa(db: Session, obj: schema_ajusteprecio.AjustePrecioBase) -> None:
+    """La lista y el articulo llegan del cliente: ambos deben ser de la empresa."""
+    lista = db.query(model_listaprecio.MListaPrecio.id_lista).filter(
+        model_listaprecio.MListaPrecio.id_lista == obj.id_lista,
+        model_listaprecio.MListaPrecio.id_emp == obj.id_emp).first()
+    if lista is None:
+        raise HTTPException(status_code=400, detail="La lista de precios no pertenece a la empresa activa.")
+    articulo = db.query(model_articulos.Articulo.id_articulo).filter(
+        model_articulos.Articulo.id_articulo == obj.id_articulo,
+        model_articulos.Articulo.id_emp == obj.id_emp).first()
+    if articulo is None:
+        raise HTTPException(status_code=400, detail="El artículo no pertenece a la empresa activa.")
 
 
 # Crea un ajuste de precio (encabezado auditable) e impacta p_precios con un
@@ -12,6 +29,7 @@ from . import model_ajusteprecio, schema_ajusteprecio
 def registrar_ajuste(db: Session, obj: schema_ajusteprecio.AjustePrecioBase):
     """Inserta el documento de ajuste y su fila en p_precios SIN confirmar: quien llama decide el commit
     (create_ajuste lo hace de inmediato; el maestro de servicios lo hace junto con el guardado del articulo)."""
+    _validar_empresa(db, obj)
     logs_dict = [log.model_dump() for log in obj.logs]
 
     bd_ajuste = model_ajusteprecio.AjustePrecioLista(

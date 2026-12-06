@@ -58,6 +58,8 @@ class UsuarioResponse(BaseModel):
     # al editar) - solo los ids, el picker ya trae el combo completo.
     id_rol: Optional[int] = Field(default=None, alias="idRol")
     sucursales: List[int] = Field(default=[], alias="sucursales")
+    # Con relacion en varias empresas: desde una empresa no se cambia la cuenta
+    es_compartido: bool = Field(default=False, alias="esCompartido")
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -111,9 +113,26 @@ class MiPerfilResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
+# Asociar a la empresa activa un usuario que ya existe en otra: se identifica con el
+# usuario y el documento de su persona, y se le asigna rol y sucursales aqui.
+class AsociarUsuario(BaseModel):
+    usuario: str = Field(alias="usuario", max_length=20)
+    documento: str = Field(alias="documento", max_length=50)
+    id_rol: Optional[int] = Field(default=None, alias="idRol")
+    sucursales: List[int] = Field(default=[], alias="sucursales")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+# Cambio de la propia clave. Sin restricciones de Pydantic a proposito (ver
+# repository_usuario.cambiar_mi_clave).
+class CambioClave(BaseModel):
+    clave_actual: str = Field(alias="claveActual")
+    clave_nueva: str = Field(alias="claveNueva")
+
+    model_config = ConfigDict(populate_by_name=True)
+
 # Edicion propia: solo usuario/nomUsuario/persona. Sin activo (lo maneja
-# Administracion > Usuarios) ni clave (cambio de clave queda para una etapa
-# posterior, ver conversacion con el cliente).
+# Administracion > Usuarios) ni clave (tiene su propio endpoint, /mi-clave).
 class MiPerfilUpdate(BaseModel):
     usuario: str = Field(alias="usuario", max_length=20)
     nom_usuario: str = Field(alias="nomUsuario", max_length=100)

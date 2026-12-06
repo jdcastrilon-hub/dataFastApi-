@@ -10,7 +10,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from passlib.context import CryptContext
 from app.database import get_db
-from app.modules.core.usuarios import model_usuario
+from app.modules.core.usuarios import model_usuario, repository_acceso
 
 load_dotenv()
 
@@ -74,8 +74,9 @@ def obtener_usuario_actual(token: str = Depends(oauth2_scheme), db: Session = De
         # PyJWT valida la expiración (exp) internamente al decodificar
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         usuario_id: str = payload.get("sub")
+        id_emp = payload.get("idEmp")
         
-        if usuario_id is None:
+        if usuario_id is None or id_emp is None:
             raise credentials_exception
             
     except InvalidTokenError:
@@ -86,6 +87,10 @@ def obtener_usuario_actual(token: str = Depends(oauth2_scheme), db: Session = De
     usuario = db.query(model_usuario.Usuario).filter(model_usuario.Usuario.id_usuario == int(usuario_id)).first()
 
     if usuario is None or not usuario.activo:
+        raise credentials_exception
+
+    # Quitar el acceso a una empresa corta tambien las sesiones ya abiertas en ella
+    if not repository_acceso.tiene_acceso_activo(db, usuario.id_usuario, id_emp):
         raise credentials_exception
 
     return usuario # Retornamos el objeto usuario completo de la BD
@@ -124,6 +129,10 @@ def obtener_contexto_actual(
     usuario = db.query(model_usuario.Usuario).filter(model_usuario.Usuario.id_usuario == int(usuario_id)).first()
 
     if usuario is None or not usuario.activo:
+        raise credentials_exception
+
+    # Quitar el acceso a una empresa corta tambien las sesiones ya abiertas en ella
+    if not repository_acceso.tiene_acceso_activo(db, usuario.id_usuario, id_emp):
         raise credentials_exception
 
     return ContextoUsuario(usuario=usuario, id_emp=id_emp)

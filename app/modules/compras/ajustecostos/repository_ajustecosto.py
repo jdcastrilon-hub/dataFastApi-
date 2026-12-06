@@ -2,9 +2,26 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from . import model_ajuste ,schema_ajustecosto
+from app.modules.stock.articulos import model_articulos
+from app.modules.stock.bodegas import model_bodega
+
+
+def _validar_empresa(db: Session, obj: schema_ajustecosto.AjusteBase) -> None:
+    """La bodega y el articulo llegan del cliente: ambos deben ser de la empresa."""
+    bodega = db.query(model_bodega.Bodega.id).filter(
+        model_bodega.Bodega.id == obj.id_bodega,
+        model_bodega.Bodega.id_emp == obj.id_emp).first()
+    if bodega is None:
+        raise HTTPException(status_code=400, detail="La bodega no pertenece a la empresa activa.")
+    articulo = db.query(model_articulos.Articulo.id_articulo).filter(
+        model_articulos.Articulo.id_articulo == obj.id_articulo,
+        model_articulos.Articulo.id_emp == obj.id_emp).first()
+    if articulo is None:
+        raise HTTPException(status_code=400, detail="El artículo no pertenece a la empresa activa.")
 
 # Crear un ajuste de costos
 def create_ajuste(db: Session, obj: schema_ajustecosto.AjusteBase):
+        _validar_empresa(db, obj)
 
      # Convertimos la lista de objetos LogEntry a una lista de diccionarios
         logs_dict = [log.model_dump() for log in obj.logs]

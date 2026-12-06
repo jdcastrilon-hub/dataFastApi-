@@ -43,6 +43,8 @@ class GuardarMatrizRequest(BaseModel):
 # docs/tecnica/specs/core/delegacion-permisos-menu-exclusivo.md, Pieza 1.
 class ModuloEmpresaResponse(BaseModel):
     id_modulo: int = Field(alias="idModulo")
+    # La pantalla lo usa para mostrar Administracion con candado (no se puede apagar)
+    codigo: str
     nombre: str = Field(alias="nombre")
     activo: bool = Field(alias="activo")
 

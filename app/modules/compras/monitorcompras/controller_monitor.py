@@ -7,6 +7,8 @@ from typing import List, Optional
 from app.database import get_db
 from . import repository_monitor, schema_monitor
 from app.core.auth import security
+from app.modules.core.informes.repository_informe import verificar_informe
+from app.core.auth.permisos import verificar_permiso
 
 router = APIRouter(
     prefix="/compras/monitor",
@@ -15,6 +17,7 @@ router = APIRouter(
 @router.get("/filtros", response_model=schema_monitor.filtrosgenerales)
 def filtros(db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
 
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, "COM_MON", "VER")
     data = repository_monitor.get_filtros(db, contexto.id_emp)
 
     if not data:
@@ -36,6 +39,7 @@ def get_monitorcomprasrealizadas_data(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_COMPRAS.VER")
     return repository_monitor.get_monitorcomprasrealizadas_data(db, contexto.id_emp, fechainicial, fechafinal, id_sucursal, id_bodega, page, size, articulos, proveedores)
 
 
@@ -50,6 +54,7 @@ def exportar_comprasrealizadas(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_COMPRAS.EXPORTAR")
     filas = repository_monitor.get_comprasrealizadas_export_data(db, contexto.id_emp, fechainicial, fechafinal, id_sucursal, id_bodega, articulos, proveedores)
     buffer = repository_monitor.generar_excel_comprasrealizadas(filas)
     return Response(
@@ -66,6 +71,7 @@ def get_detalle_compra(
 ):
     """monitorcompras_detalle() no filtra por empresa por si sola: se valida aqui
     que la compra sea de la empresa activa antes de traer su detalle."""
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_COMPRAS.DETALLE")
     if not repository_monitor.compra_pertenece_a_empresa(db, nro_trans, contexto.id_emp):
         raise HTTPException(status_code=404, detail="Compra no encontrada")
     return repository_monitor.get_detalle_compra(db, nro_trans)
@@ -78,6 +84,7 @@ def get_devoluciones_compra(
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
     """Mismo motivo que get_detalle_compra: nro_trans aqui es la compra origen."""
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_COMPRAS.DEVOLUCIONES")
     if not repository_monitor.compra_pertenece_a_empresa(db, nro_trans, contexto.id_emp):
         raise HTTPException(status_code=404, detail="Compra no encontrada")
     return repository_monitor.get_devoluciones_compra(db, nro_trans)
@@ -95,6 +102,7 @@ def get_costos(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_COSTOS.VER")
     return repository_monitor.get_costos(db, contexto.id_emp, bodega, negocio, categoria, subcategoria, page, size, articulos)
 
 
@@ -108,6 +116,7 @@ def exportar_costos(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_COSTOS.EXPORTAR")
     filas = repository_monitor.get_costos_export_data(db, contexto.id_emp, bodega, negocio, categoria, subcategoria, articulos)
     buffer = repository_monitor.generar_excel_costos(filas)
     return Response(
@@ -127,4 +136,5 @@ def get_costo_kardex(
     """Kardex de costos: lee s_costovariacion, ya pre-filtrada a solo cambios
     reales (compras, ajustes directos, cargastock) - sin filtro de fechas,
     la tabla origen es chica por construccion."""
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_COSTOS.HISTORIAL", "REP_VALORACION.HISTORIAL_COSTO")
     return repository_monitor.get_costo_kardex(db, contexto.id_emp, id_articulo, id_bodega)

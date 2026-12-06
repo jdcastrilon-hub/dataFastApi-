@@ -5,6 +5,10 @@ from app.database import get_db
 from . import repository_usuario, esquema_usuario
 from app.modules.core.usuarios import model_usuario
 from app.core.auth import security
+from app.core.auth.permisos import verificar_permiso
+
+# Codigo del formulario en md_menu (matriz de permisos)
+MENU_CODIGO = "ADM_USR"
 
 router = APIRouter(
     prefix="/core/usuarios",
@@ -46,23 +50,38 @@ def create_usuario(db_usuario: esquema_usuario.UsuarioCreate, db: Session = Depe
     No se atrapa la excepcion aqui a proposito: asi los errores de integridad
     (ej. usuario o documento duplicado) los resuelve el manejador global de
     IntegrityError con un mensaje amigable, en una sola llamada."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "CREAR")
     db_usuario.id_emp = contexto.id_emp  # la empresa sale del token, no del body
-    repository_usuario.create_usuario(db=db, obj=db_usuario)
+    repository_usuario.create_usuario(db=db, obj=db_usuario, id_actor=contexto.usuario.id_usuario)
     return {
         "status": "success",
         "message": "Usuario creado exitosamente",
         "data": None
     }
 
+@router.post("/asociar")
+def asociar_usuario_existente(obj: esquema_usuario.AsociarUsuario, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Asocia a la empresa activa un usuario que ya existe en otra (ver
+    repository_usuario.asociar_existente). Mismo permiso que crear un usuario."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "CREAR")
+    repository_usuario.asociar_existente(db, contexto.id_emp, obj, contexto.usuario)
+    return {
+        "status": "success",
+        "message": "Usuario asociado exitosamente",
+        "data": None
+    }
+
 @router.put("/edit")
 def actualizar_usuario(usuario_id: int, db_usuario: esquema_usuario.UsuarioCreate, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Actualiza los datos propios de un usuario existente (ver nota en create_usuario sobre el manejo de errores)."""
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
     db_actual = repository_usuario.get_usuario(db, usuario_id=usuario_id, id_emp=contexto.id_emp)
     if db_actual is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
     db_usuario.id_emp = contexto.id_emp
-    repository_usuario.update_usuario(db, usuario_id=usuario_id, id_emp=contexto.id_emp, obj=db_usuario)
+    repository_usuario.update_usuario(db, usuario_id=usuario_id, id_emp=contexto.id_emp, obj=db_usuario,
+                                      id_actor=contexto.usuario.id_usuario)
     return {
         "status": "success",
         "message": "Usuario editado exitosamente",
@@ -84,11 +103,22 @@ def actualizar_mi_perfil(obj: esquema_usuario.MiPerfilUpdate, db: Session = Depe
     usuario siempre puede editar su propio perfil, no es un permiso administrable.
     id_usuario sale del JWT, nunca de un parametro - no se puede editar el perfil
     de otro usuario desde aca (ver nota en create_usuario sobre manejo de errores)."""
-    db_usuario = repository_usuario.update_mi_perfil(db, id_usuario=contexto.usuario.id_usuario, obj=obj)
+    db_usuario = repository_usuario.update_mi_perfil(db, id_usuario=contexto.usuario.id_usuario, id_emp=contexto.id_emp, obj=obj)
     if db_usuario is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado")
     return {
         "status": "success",
         "message": "Perfil actualizado exitosamente",
+        "data": None
+    }
+
+@router.put("/mi-clave")
+def cambiar_mi_clave(obj: esquema_usuario.CambioClave, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Cambia la clave del usuario logueado. Sin verificar_permiso, igual que
+    mi-perfil: es autoservicio y el usuario sale del JWT."""
+    repository_usuario.cambiar_mi_clave(db, contexto.usuario, obj)
+    return {
+        "status": "success",
+        "message": "Contraseña actualizada exitosamente",
         "data": None
     }

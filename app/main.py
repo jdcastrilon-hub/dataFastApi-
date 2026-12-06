@@ -36,6 +36,7 @@ from app.modules.contabilidad.titulares.controller_titular import router as titu
 from app.modules.core.ciudades.controller_ciudades import router as ciudad
 from app.modules.core.menus.controller_menu import router as menus
 from app.modules.core.favoritos.controller_favorito import router as favoritos
+from app.modules.core.informes.controller_informe import router as informes
 from app.modules.core.usuarios.controller_usuario import router as usuarios
 from app.modules.core.roles.controller_rol import router as roles
 from app.modules.core.permisos.controller_permiso import router as permisos
@@ -201,6 +202,7 @@ app.include_router(comprobantescontables)
 app.include_router(titularescontables)
 app.include_router(menus)
 app.include_router(favoritos)
+app.include_router(informes)
 app.include_router(usuarios)
 app.include_router(roles)
 app.include_router(permisos)

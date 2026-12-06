@@ -7,6 +7,8 @@ from app.database import get_db
 from . import repository_monitor, schema_monitor
 from app.modules.core.usuarios import model_usuario
 from app.core.auth import security
+from app.modules.core.informes.repository_informe import verificar_informe
+from app.core.auth.permisos import verificar_permiso
 
 router = APIRouter(
     prefix="/comercial/monitoroperaciones",
@@ -18,6 +20,7 @@ def filtros(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, "VEN_MON", "VER")
     data = repository_monitor.get_filtros(db, contexto.id_emp)
 
     if not data:
@@ -42,6 +45,7 @@ def get_ventasrealizadas(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_VENTAS.VER")
     return repository_monitor.get_ventasrealizadas_data(
         db, contexto.id_emp, fechainicial, fechafinal, id_sucursal, id_caja, page, size,
         tipos_documento, solo_con_descuento, clientes, articulos, estado_dian
@@ -62,6 +66,7 @@ def exportar_ventasrealizadas(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_VENTAS.EXPORTAR")
     filas = repository_monitor.get_ventasrealizadas_export_data(
         db, contexto.id_emp, fechainicial, fechafinal, id_sucursal or 0, id_caja or 0,
         tipos_documento, solo_con_descuento, clientes, articulos, estado_dian
@@ -83,6 +88,7 @@ def get_turnos(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_TURNOS.VER")
     return repository_monitor.get_turnos_tablero(db, contexto.id_emp, id_sucursal or 0, turnos)
 
 
@@ -94,6 +100,7 @@ def get_facturas_turno(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_TURNOS.VER_FACTURAS")
     return repository_monitor.get_facturas_turno(db, contexto.id_emp, id_turno, page, size)
 
 
@@ -109,6 +116,7 @@ def get_precios(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_PRECIOS.VER")
     return repository_monitor.get_precios(db, contexto.id_emp, lista, negocio, categoria, subcategoria, page, size, articulos)
 
 
@@ -122,6 +130,7 @@ def exportar_precios(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_PRECIOS.EXPORTAR")
     filas = repository_monitor.get_precios_export_data(db, contexto.id_emp, lista, negocio, categoria, subcategoria, articulos)
     buffer = repository_monitor.generar_excel_precios(filas)
     return Response(
@@ -138,4 +147,5 @@ def get_precios_historial(
     db: Session = Depends(get_db),
     contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
 ):
+    verificar_informe(db, contexto.usuario.id_usuario, contexto.id_emp, "REP_PRECIOS.HISTORIAL", "REP_VALORACION.HISTORIAL_PRECIO")
     return repository_monitor.get_precio_historial(db, contexto.id_emp, id_articulo, id_lista)
