@@ -131,3 +131,76 @@ en procedimientos que antes se hacían en vivo se hacen con una migración que r
 - **El navegador dice «CORS» o no llega a la API:** `CORS_ORIGINS` debe ser exactamente `https://app.nekoor.com` (sin `/` final) y `API_URL` de las pantallas `https://api.nekoor.com`.
 - **Falla la construcción de la imagen:** copia el final del registro del servicio; son dos archivos cortos (`Dockerfile`) y se ajustan.
 - **Las migraciones fallan al arrancar:** la base no se cargó con el archivo del punto 3.3, o se cambió a mano.
+
+## 8. Lecciones del primer despliegue (2026-12-06)
+Cosas que fallaron la primera vez y cómo evitarlas:
+
+| Qué pasó | Causa | Cómo evitarlo |
+|---|---|---|
+| Las claves de la API aparecieron en el registro de construcción de las pantallas | Las variables se cargaron en el **proyecto**, y las del proyecto las reciben **todos** los servicios. Easypanel las imprime al construir | Las variables van **solo en el servicio** que las usa (`nekoor_api ▸ Environment`). El recuadro de variables del proyecto queda vacío. El `front` solo lleva `API_URL`. Nunca se muestran capturas con valores |
+| «Service is not reachable» en `api.nekoor.com` | El destino del dominio estaba en **HTTPS** y puerto **8080** | En **Domains ▸ Destination**: protocolo **HTTP** y el puerto interno del servicio (API **8000**, pantallas **80**). El HTTPS lo pone Easypanel por fuera |
+| La construcción de las pantallas falló en `npm run build` | Dos importaciones escribían la carpeta `Core` como `core`. Windows no distingue mayúsculas; Linux sí | Si una compilación en el servidor falla con «Could not resolve», sospechar de mayúsculas y minúsculas en rutas |
+| Primer arranque de la API con «Falta la variable DATABASE_URL» | Se desplegó antes de guardar las variables | Guardar cada pestaña (**Save**) antes de **Deploy** |
+| El repositorio no se podía leer | Pestaña **Github** (pide un token) en lugar de **Git** | Pestaña **Git** con la dirección SSH (`git@github.com:…`), **Build Path** `/` y la llave de despliegue **de cada servicio** agregada al repositorio correspondiente |
+| `DATABASE_URL` no funcionaba | Easypanel la muestra como `postgres://…` | Debe empezar por `postgresql://` |
+
+**Cambiar la contraseña de la base** sin verla ni teclearla: el servidor la genera, la prueba y muestra la línea
+`DATABASE_URL` completa, para copiarla desde la terminal (nunca al chat) a la API:
+```bash
+C=$(docker ps -q -f name=nekoor_db | head -n 1); NUEVA=$(openssl rand -hex 16); docker exec $C psql -U postgres -c "ALTER USER postgres PASSWORD '$NUEVA'" && docker exec -e PGPASSWORD=$NUEVA $C psql -h nekoor_db -U postgres -d nekoor -c "select 1" && echo "DATABASE_URL=postgresql://postgres:$NUEVA@nekoor_db:5432/nekoor"
+```
+Después `unset NUEVA; clear`.
+
+## 9. Mirar la base de producción con pgAdmin (túnel SSH, solo lectura)
+La base no está abierta a internet. Se llega por un túnel SSH y con un usuario que **solo puede leer**.
+
+1. **Firewall del VPS (Hostinger ▸ Seguridad ▸ Firewall):** reglas de aceptación TCP solo para **22, 80, 443 y 3000**. **No** se abre el puerto de la base.
+2. **Usuario de solo lectura** (por `ssh`; la clave aparece una sola vez en la terminal):
+   ```bash
+   C=$(docker ps -q -f name=nekoor_db | head -n 1); CLAVE=$(openssl rand -hex 12); docker exec $C psql -U postgres -d nekoor -v ON_ERROR_STOP=1 -c "CREATE ROLE nekoor_lectura LOGIN PASSWORD '$CLAVE'" -c "ALTER ROLE nekoor_lectura SET default_transaction_read_only = on" -c "GRANT CONNECT ON DATABASE nekoor TO nekoor_lectura" -c "GRANT USAGE ON SCHEMA public TO nekoor_lectura" -c "GRANT SELECT ON ALL TABLES IN SCHEMA public TO nekoor_lectura" -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO nekoor_lectura" && echo "Usuario: nekoor_lectura   Clave: $CLAVE"
+   ```
+   Después `unset CLAVE; clear`.
+3. **Easypanel ▸ db ▸ Expose:** puerto `15432`. Queda publicado en el servidor, pero el firewall lo bloquea desde fuera.
+4. **Comprobar que está cerrado** (PowerShell): `Test-NetConnection IP_DEL_VPS -Port 15432` debe dar `TcpTestSucceeded : False`. Si da `True`, poner `0` en Expose.
+5. **pgAdmin ▸ Register ▸ Server:** *Connection*: host `localhost`, puerto `15432`, base `nekoor`, usuario `nekoor_lectura`. *SSH Tunnel*: usar túnel, host = IP del VPS, puerto 22, usuario `root` y su contraseña. «localhost» es el del servidor, no el de tu PC.
+
+Reglas: lo que se valida aquí se **lee**; las funciones y los procedimientos se cambian en desarrollo y llegan por migración. Una escritura directa en producción se hace por `ssh`, a propósito y con una copia de seguridad antes.
+
+## 10. Cómo trabajar: ajustes en producción sin perder el desarrollo
+Regla de oro: **`main` es producción y `desarrollo` es el trabajo en curso. Un ajuste urgente sale de `main`, nunca de `desarrollo`**, para no llevar a producción trabajo a medias. Después, el ajuste se trae de vuelta a `desarrollo`.
+
+Los comandos se ejecutan dentro de la carpeta del proyecto (backend o pantallas); si el ajuste toca los dos, se repite en cada uno.
+Para saber dónde estás: `git branch --show-current` y `git status`.
+
+### A. Un ajuste en producción cuando `desarrollo` tiene trabajo a medias
+1. **Guardar lo que tienes a medias:** `git stash push -u -m "WIP: lo que estaba haciendo"`
+   (alternativa: `git add -A` y `git commit -m "WIP"`; el stash no deja commits sueltos).
+2. **Ir a producción y actualizarla:** `git switch main` y `git pull`
+3. **Crear una rama corta para el ajuste:** `git switch -c arreglo-descripcion-corta`
+4. **Hacer el ajuste y probarlo:** backend `pytest`; pantallas `npm run build`.
+5. **Guardarlo:** `git add -A` y `git commit -m "Corrige ..."`
+6. **Llevarlo a producción:** `git switch main`, `git merge arreglo-descripcion-corta`, `git push origin main`
+7. **Desplegar en Easypanel:** pulsar **Deploy** en `nekoor_api` (backend) y/o `nekoor_app` (pantallas). Si cambió la API y las pantallas, primero la API. Revisar `https://api.nekoor.com/` y entrar a la aplicación.
+8. **Marcar la versión:** `git tag v1.0.1` y `git push origin v1.0.1` (se incrementa el último número en cada ajuste).
+9. **Traer el ajuste a desarrollo:** `git switch desarrollo`, `git merge main` y `git push origin desarrollo`
+10. **Recuperar lo que tenías a medias:** `git stash pop`
+11. **Borrar la rama corta:** `git branch -d arreglo-descripcion-corta`
+
+### B. Publicar trabajo terminado de `desarrollo`
+`pytest` / `npm run build` sin errores → `git switch main` → `git merge desarrollo` → `git push origin main` → Deploy → etiqueta de versión (`git tag v1.1.0`, `git push origin v1.1.0`) → `git switch desarrollo`.
+Si hay migraciones de base de datos, **primero una copia de seguridad** (sección 4).
+
+### C. Deshacer un despliegue que salió mal
+- Rápido: en Easypanel, servicio ▸ **Deployments**, volver a desplegar el anterior.
+- En el código: `git switch main`, `git revert COMMIT`, `git push origin main`, y Deploy.
+  Una migración de base de datos ya aplicada **no se deshace sola** (por eso la copia previa).
+
+### Cuidados
+- **Un ajuste de producción se hace sobre `main`** (nunca desde `desarrollo`, que arrastraría el trabajo a medias), y solo se lleva el ajuste. La rama corta de los pasos 3 y 6 es opcional: para un cambio pequeño se puede corregir directamente sobre `main`.
+- **Lo que no se hace es editar archivos en el servidor**: se perderían en el siguiente despliegue y no quedarían en Git.
+- **Siempre traer el ajuste a `desarrollo`** (`git merge main`), para que no desaparezca ni reaparezca el error.
+- **Nunca `git push --force`.**
+- **Migraciones:** un ajuste urgente debería evitarlas. Si es inevitable, la migración parte de la última de `main`; al unir `main` en `desarrollo` puede haber dos cabezas: `alembic heads` y `alembic merge`.
+- La base de datos de tu PC puede tener cambios del trabajo a medias; una prueba que dependa de la base puede no ser exacta para el ajuste.
+- `git stash list` muestra lo guardado: no olvides recuperarlo.
+- Las ramas `jhonatan` y `juandavid` no se usan.

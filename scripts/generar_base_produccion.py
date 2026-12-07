@@ -66,9 +66,12 @@ def volcar(pg_dump: str, url, argumentos: list[str]) -> str:
     entorno = {**os.environ, "PGPASSWORD": url.password or ""}
     comando = [pg_dump, "-h", url.host or "localhost", "-p", str(url.port or 5432), "-U", url.username,
                "--no-owner", "--no-privileges", *argumentos, url.database]
-    r = subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", env=entorno)
+    # errors="replace": los avisos de pg_dump pueden venir en la codificacion de Windows (con tildes)
+    r = subprocess.run(comando, capture_output=True, text=True, encoding="utf-8", errors="replace", env=entorno)
     if r.returncode != 0:
         raise SystemExit("pg_dump fallo: " + r.stderr.strip()[:500])
+    if r.stderr.strip():
+        print("Aviso de pg_dump:", r.stderr.strip()[:400])
     # - restrict / unrestrict: comandos de proteccion de pg_dump >= 15.15 que un psql mas viejo no entiende.
     # - CREATE SCHEMA public: toda base nueva ya lo trae.
     ignorar = ("\\restrict", "\\unrestrict", "CREATE SCHEMA public;", "COMMENT ON SCHEMA public")
