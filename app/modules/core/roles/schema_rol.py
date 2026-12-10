@@ -47,8 +47,8 @@ class RolCreate(RolBase):
 # Esquema para paginacion (lista de la pestaña Roles de Administracion)
 class RolPaginacion(BaseModel):
     id_rol: int = Field(alias="idRol")
-    codigo: str = Field(alias="codigo", max_length=50)
-    nombre: str = Field(alias="nombre", max_length=100)
+    codigo: str = Field(alias="codigo")
+    nombre: str = Field(alias="nombre")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
     es_protegido: bool = Field(alias="esProtegido")

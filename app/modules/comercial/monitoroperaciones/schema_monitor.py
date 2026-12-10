@@ -7,8 +7,8 @@ from typing import List, Optional
 
 class CajaComboSchema(BaseModel):
     id: int = Field(alias="idCaja")
-    cod_caja: str = Field(alias="codCaja", max_length=15)
-    nom_caja: str = Field(alias="nomCaja", max_length=100)
+    cod_caja: str = Field(alias="codCaja")
+    nom_caja: str = Field(alias="nomCaja")
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -31,24 +31,24 @@ class SucursalCajasSchema(BaseModel):
 
 class NegocioSchema(BaseModel):
     id: Optional[int] = Field(alias="idNegocio")
-    cod_negocio: str = Field(alias="CodNegocio", max_length=10)
-    nom_negocio: str = Field(alias="NomNegocio", max_length=100)
+    cod_negocio: str = Field(alias="CodNegocio")
+    nom_negocio: str = Field(alias="NomNegocio")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class SubcategoriaSchema(BaseModel):
     id: Optional[int] = Field(alias="id")
-    cod_subcategoria: str = Field(alias="codSubCategoria", max_length=20)
-    nom_subcategoria: str = Field(alias="nomSubCategoria", max_length=50)
+    cod_subcategoria: str = Field(alias="codSubCategoria")
+    nom_subcategoria: str = Field(alias="nomSubCategoria")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class CategoriaSchema(BaseModel):
     id: Optional[int] = Field(alias="id")
-    cod_categoria: str = Field(alias="codCategoria", max_length=20)
-    nom_categoria: str = Field(alias="nomCategoria", max_length=20)
+    cod_categoria: str = Field(alias="codCategoria")
+    nom_categoria: str = Field(alias="nomCategoria")
     subcategorias: List[SubcategoriaSchema] = Field(default=[], alias="subCategorias")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
@@ -58,7 +58,7 @@ class CategoriaSchema(BaseModel):
 # monitorea/ajusta desde esta pantalla, ver get_filtros.
 class ListaPrecioSchema(BaseModel):
     id_lista: int = Field(alias="idLista")
-    nombre: str = Field(alias="nombre", max_length=100)
+    nombre: str = Field(alias="nombre")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
@@ -96,16 +96,16 @@ class EstadoDian(BaseModel):
 
 class VentaRealizada(BaseModel):
     id_trans: int
-    nombre_sucursal: str = Field(alias="sucursal", max_length=80)
-    tipo_documento: str = Field(alias="documento", max_length=50)
+    nombre_sucursal: str = Field(alias="sucursal")
+    tipo_documento: str = Field(alias="documento")
     # Concatenacion serie_docum+nro_docum (ej. "FE52"), mismo calculo que
     # previsualizarNumerador()/ModoEdicion() usan en el formulario de venta.
-    factura: str = Field(alias="factura", max_length=30)
+    factura: str = Field(alias="factura")
     fecha: date = Field(alias="fecha")
-    nombre_cliente: str = Field(alias="cliente", max_length=100)
+    nombre_cliente: str = Field(alias="cliente")
     # Nullable: una venta sin turno ni caja manual (dato historico inconsistente)
     # deja este campo sin resolver.
-    nombre_caja: Optional[str] = Field(None, alias="caja", max_length=100)
+    nombre_caja: Optional[str] = Field(None, alias="caja")
     importe: Decimal = Field(alias="importe")
     # 'VentaPOS' o 'VentaDirect' (t_facturas.vista): el monitor la usa para abrir el formulario
     # correcto al ver el detalle de la factura.

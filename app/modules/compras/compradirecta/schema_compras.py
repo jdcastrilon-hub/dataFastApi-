@@ -17,7 +17,7 @@ class CompraBase(BaseModel):
     id_sucursal: int = Field(alias="idSucursal")
     id_proveedor: int = Field(alias="idProveedor")
     fec_doc : datetime = Field(alias="fecDoc")
-    documento: str = Field(alias="documento", max_length=10)
+    documento: str = Field(alias="documento", max_length=16)
     nro_docum: Optional[int] = Field(None, alias="nroDocum")
     remito: str = Field(alias="remito", max_length=30)
     status: str = Field(alias="status", max_length=2)
@@ -150,8 +150,8 @@ class CompraPaginacion(BaseModel):
     id_trans : int
     fec_doc: date = Field(alias="Fecha")
     nro_docum: int = Field(alias="NumOC")
-    remito : str = Field(alias="Remito", max_length=30)
-    status : str = Field(alias="Status", max_length=2)
+    remito : str = Field(alias="Remito")
+    status : str = Field(alias="Status")
     imp_total : Decimal = Field(alias="Importe")
     proveedor: ProveedorSimple
     bodega : Optional[BodegaSimple] = None
@@ -182,7 +182,7 @@ class ProveedorSimple(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 class BodegaSimple(BaseModel):
-    nom_bodega: str = Field(alias="nomBodega", max_length=80)
+    nom_bodega: str = Field(alias="nomBodega")
     
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 

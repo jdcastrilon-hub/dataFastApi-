@@ -83,7 +83,7 @@ class DevolucionCompraPaginacion(BaseModel):
     id_trans: int
     fec_doc: date = Field(alias="Fecha")
     nro_docum: int = Field(alias="NumDevolucion")
-    status: str = Field(alias="Status", max_length=2)
+    status: str = Field(alias="Status")
     imp_total: Decimal = Field(alias="Importe")
     proveedor: "ProveedorSimple"
     compra_origen: Optional["CompraOrigenSimple"] = None
@@ -132,7 +132,7 @@ class ArticuloSimple(BaseModel):
 class CompraOrigenBusqueda(BaseModel):
     id_trans: int = Field(alias="idTrans")
     nro_docum: int = Field(alias="nroDocum")
-    remito: str = Field(alias="remito", max_length=30)
+    remito: str = Field(alias="remito")
     fec_doc: date = Field(alias="fecDoc")
     imp_total: Decimal = Field(alias="impTotal")
 
@@ -146,8 +146,8 @@ class LineaDisponibleDevolucion(BaseModel):
     id_codbarra: int = Field(alias="idCodBarra")
     id_lote: int = Field(alias="idLote")
     cod_lote: str = Field("", alias="codLote")
-    cod_articulo: str = Field(alias="codArticulo", max_length=50)
-    nom_articulo: str = Field(alias="nomArticulo", max_length=100)
+    cod_articulo: str = Field(alias="codArticulo")
+    nom_articulo: str = Field(alias="nomArticulo")
     maneja_lote: bool = Field(False, alias="manejaLote")
     cantidad_comprada: int = Field(alias="cantidadComprada")
     costo_unit: Decimal = Field(alias="costoUnit")

@@ -80,11 +80,11 @@ class TrasladoPaginacion(BaseModel):
     )
 
 class BodegaSimple(BaseModel):
-    nom_bodega: str = Field(alias="nomBodega", max_length=80)
+    nom_bodega: str = Field(alias="nomBodega")
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 class EstadoSimple(BaseModel):
-    cod_estado: str = Field(alias="codEstado", max_length=20)
+    cod_estado: str = Field(alias="codEstado")
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 class ArticuloSimple(BaseModel):

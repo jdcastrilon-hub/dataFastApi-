@@ -13,8 +13,8 @@ class CiudadBase(BaseModel):
 # Esquema para paginacion
 class CiudadCombo(BaseModel):
     id_ciudad : int = Field(alias="idCiudad")
-    cod_ciudad: str = Field(..., alias="codCiudad", max_length=10)
-    nom_ciudad: str = Field(..., alias="nomCiudad", max_length=50)
+    cod_ciudad: str = Field(..., alias="codCiudad")
+    nom_ciudad: str = Field(..., alias="nomCiudad")
 
     model_config = ConfigDict(
         from_attributes=True,  

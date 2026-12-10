@@ -13,8 +13,8 @@ class TipoDocumentoBase(BaseModel):
  # Esquema para combos en la pagina Web
 class TipoDocCombo(BaseModel):
     id: int
-    cod_tipodoc: str = Field(alias="codigoTipoDocumento", max_length=20)
-    nom_tipodoc: str = Field(alias="nombreTipoDocumento", max_length=80)   
+    cod_tipodoc: str = Field(alias="codigoTipoDocumento")
+    nom_tipodoc: str = Field(alias="nombreTipoDocumento")   
     
     model_config = ConfigDict(
         from_attributes=True,  

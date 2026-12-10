@@ -47,8 +47,8 @@ class SucursalBase(BaseModel):
 # Esquema para paginacion (lista de la pestaña Sucursales de Administracion)
 class SucursalPaginacion(BaseModel):
     id: int = Field(alias="id")
-    cod_sucursal: str = Field(alias="codSucursal", max_length=20)
-    nom_sucursal: str = Field(alias="nomSucursal", max_length=80)
+    cod_sucursal: str = Field(alias="codSucursal")
+    nom_sucursal: str = Field(alias="nomSucursal")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
 

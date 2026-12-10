@@ -31,8 +31,8 @@ class EstadoBase(BaseModel):
 # Esquema para paginacion
 class EstadoPaginacion(BaseModel):
     id: int
-    cod_estado: str = Field(alias="codEstado", max_length=20)
-    nom_estado: str = Field(alias="nomEstado", max_length=80)
+    cod_estado: str = Field(alias="codEstado")
+    nom_estado: str = Field(alias="nomEstado")
     activo: bool = Field(alias="activo")
     disponible: bool = Field(alias="disponible", default=False)
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
@@ -53,8 +53,8 @@ class PaginatedEstadoResponse(BaseModel):
 # Esquema para combos en la pagina Web
 class EstadoCombo(BaseModel):
     id: int = Field(alias="id")
-    cod_estado: str = Field(alias="codEstado", max_length=10)
-    nom_estado: str = Field(alias="nomEstado", max_length=80)
+    cod_estado: str = Field(alias="codEstado")
+    nom_estado: str = Field(alias="nomEstado")
 
     model_config = ConfigDict(
         from_attributes=True,

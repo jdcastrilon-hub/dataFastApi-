@@ -38,7 +38,7 @@ class ListaPrecioCreate(ListaPrecioBase):
 # Esquema para combos en la pagina Web
 class ListaPrecioCombo(BaseModel):
     id_lista: int = Field(alias="idLista")
-    nombre: str = Field(alias="nombre", max_length=100)
+    nombre: str = Field(alias="nombre")
     # Permite que el selector auto-seleccione la general por defecto sin
     # necesitar una segunda llamada.
     es_general: bool = Field(alias="esGeneral")
@@ -50,7 +50,7 @@ class ListaPrecioCombo(BaseModel):
 # (ej. carga masiva de precios: cualquier lista activa admite carga por archivo).
 class ListaPrecioComboTodas(BaseModel):
     id_lista: int = Field(alias="idLista")
-    nombre: str = Field(alias="nombre", max_length=100)
+    nombre: str = Field(alias="nombre")
     es_general: bool = Field(alias="esGeneral")
     cliente: Optional["ClienteSimple"] = None
 
@@ -60,7 +60,7 @@ class ListaPrecioComboTodas(BaseModel):
 # Esquema para paginacion
 class ListaPrecioPaginacion(BaseModel):
     id_lista: int = Field(alias="idLista")
-    nombre: str = Field(alias="nombre", max_length=100)
+    nombre: str = Field(alias="nombre")
     es_general: bool = Field(alias="esGeneral")
     activo: bool = Field(alias="activo")
     cliente: Optional["ClienteSimple"] = None

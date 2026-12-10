@@ -14,9 +14,9 @@ class LogEntry(BaseModel):
 class ImpuestoBase(BaseModel):
     id: int = Field(alias="id")
     id_tipo: int = Field(alias="tipoImpuesto")
-    tasa_impu: str = Field(alias="tasaImpuesto", max_length=10)
-    nombre_tasa: str = Field(alias="descripcionTasa", max_length=50)
-    es_exenta: str = Field(alias="exenta", max_length=2)
+    tasa_impu: str = Field(alias="tasaImpuesto")
+    nombre_tasa: str = Field(alias="descripcionTasa")
+    es_exenta: str = Field(alias="exenta")
     es_excluido: bool = Field(False, alias="excluido")
     porc_tasa: Decimal = Field(alias="porcentaje")
 
@@ -29,9 +29,9 @@ class ImpuestoBase(BaseModel):
 # venta-pos: no se le cambia la forma, solo se filtra por empresa por debajo)
 class ImpuestoCombo(BaseModel):
     id: int
-    tasa_impu: str = Field(alias="tasaImpuesto", max_length=10)
+    tasa_impu: str = Field(alias="tasaImpuesto")
     porc_tasa: Decimal = Field(alias="porcentaje")
-    nombre_tasa: str = Field(alias="descripcion", max_length=50)
+    nombre_tasa: str = Field(alias="descripcion")
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -40,8 +40,8 @@ class ImpuestoCombo(BaseModel):
 
 # --- Esquemas para el maestro completo (CRUD) ---
 class TipoImpuestoSimple(BaseModel):
-    tipoimpu: str = Field(alias="codTipo", max_length=20)
-    nombre_impuesto: str = Field(alias="nombreTipo", max_length=80)
+    tipoimpu: str = Field(alias="codTipo")
+    nombre_impuesto: str = Field(alias="nombreTipo")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
@@ -76,9 +76,9 @@ class ImpuestoResponse(ImpuestoCreate):
 # Esquema para paginacion (fila de la tabla)
 class ImpuestoPaginacion(BaseModel):
     id: int = Field(alias="id")
-    tasa_impu: str = Field(alias="tasaImpuesto", max_length=10)
-    nombre_tasa: str = Field(alias="nombreTasa", max_length=50)
-    es_exenta: str = Field(alias="exenta", max_length=2)
+    tasa_impu: str = Field(alias="tasaImpuesto")
+    nombre_tasa: str = Field(alias="nombreTasa")
+    es_exenta: str = Field(alias="exenta")
     es_excluido: bool = Field(False, alias="excluido")
     porc_tasa: Decimal = Field(alias="porcentaje")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
@@ -100,8 +100,8 @@ class PaginatedImpuestoResponse(BaseModel):
 # combo "Tipo de Impuesto" del formulario.
 class TipoImpuestoCombo(BaseModel):
     id: int
-    tipoimpu: str = Field(alias="codTipo", max_length=20)
-    nombre_impuesto: str = Field(alias="nombreTipo", max_length=80)
+    tipoimpu: str = Field(alias="codTipo")
+    nombre_impuesto: str = Field(alias="nombreTipo")
 
     model_config = ConfigDict(
         from_attributes=True,

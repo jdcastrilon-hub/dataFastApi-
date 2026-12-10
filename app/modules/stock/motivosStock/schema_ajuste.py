@@ -35,8 +35,8 @@ class MotivoAjusteResponse(MotivoAjusteBase):
 # Esquema para paginacion (fila de la tabla)
 class MotivoAjustePaginacion(BaseModel):
     id: int = Field(alias="id")
-    cod_motivo: str = Field(alias="motivo", max_length=10)
-    nom_motivo: str = Field(alias="nombreMotivo", max_length=80)
+    cod_motivo: str = Field(alias="motivo")
+    nom_motivo: str = Field(alias="nombreMotivo")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
@@ -56,8 +56,8 @@ class PaginatedMotivoAjusteResponse(BaseModel):
 # Esquema para combos en la pagina Web
 class MotivoCombo(BaseModel):
     id: int = Field(alias="idMotivo")
-    cod_motivo: str = Field(alias="codMotivo", max_length=10)
-    nom_motivo: str = Field(alias="nomMotivo", max_length=80)
+    cod_motivo: str = Field(alias="codMotivo")
+    nom_motivo: str = Field(alias="nomMotivo")
     # El frontend lo necesita para saber si el motivo resta stock (-1) sin otra consulta
     signo: int = Field(alias="signo")
 

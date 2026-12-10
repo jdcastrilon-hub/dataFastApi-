@@ -34,9 +34,9 @@ class MotivoDevolucionResponse(MotivoDevolucionBase):
 # Esquema para paginacion (fila de la tabla)
 class MotivoDevolucionPaginacion(BaseModel):
     id: int = Field(alias="id")
-    cod_motivo: str = Field(alias="motivo", max_length=10)
-    nom_motivo: str = Field(alias="nombreMotivo", max_length=80)
-    activo: str = Field(alias="activo", max_length=2)
+    cod_motivo: str = Field(alias="motivo")
+    nom_motivo: str = Field(alias="nombreMotivo")
+    activo: str = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
     model_config = ConfigDict(
@@ -55,8 +55,8 @@ class PaginatedMotivoDevolucionResponse(BaseModel):
 # Esquema para combos en la pagina Web
 class MotivoDevolucionCombo(BaseModel):
     id: int = Field(alias="idMotivo")
-    cod_motivo: str = Field(alias="codMotivo", max_length=10)
-    nom_motivo: str = Field(alias="nomMotivo", max_length=80)
+    cod_motivo: str = Field(alias="codMotivo")
+    nom_motivo: str = Field(alias="nomMotivo")
 
     model_config = ConfigDict(
         from_attributes=True,

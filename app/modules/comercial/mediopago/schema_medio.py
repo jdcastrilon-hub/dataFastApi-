@@ -43,7 +43,7 @@ class MedioPagoCreate(MedioPagoBase):
 # Esquema para combos en la pagina Web (usado por el combo embebido en sucursal, sin filtrar)
 class MedioPagoCombo(BaseModel):
     id: int = Field(alias="id")
-    tipo: str = Field(alias="tipo", max_length=20)
+    tipo: str = Field(alias="tipo")
     # idBanco/banco: si vienen llenos, el consumidor (ej. formulario de
     # Prestamos) resuelve "de que banco sale/entra el dinero" directo del
     # medio de pago elegido, sin pedirlo aparte - ver id_banco en
@@ -58,10 +58,10 @@ class MedioPagoCombo(BaseModel):
 
 class MedioPagoPaginacion(BaseModel):
     id: int
-    tipo: str = Field(alias="tipo", max_length=20)
+    tipo: str = Field(alias="tipo")
     orden: Optional[int] = Field(None, alias="orden")
     banco: Optional[BancoSimple] = None
-    cod_dian: Optional[str] = Field(None, alias="codDian", max_length=10)
+    cod_dian: Optional[str] = Field(None, alias="codDian")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
     model_config = ConfigDict(

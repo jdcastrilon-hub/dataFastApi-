@@ -38,8 +38,8 @@ class ValidacionTurno(BaseModel):
     #datos de caja abierta.
     idbodega : int = Field(alias="idBodega")
     idestado : int = Field(alias="idEstado")
-    documento : str = Field(alias="documento",max_length=10)
-    nom_caja : str = Field(alias="nomCaja",max_length=100)
+    documento : str = Field(alias="documento")
+    nom_caja : str = Field(alias="nomCaja")
     cliente : Clienteturno = Field(alias="cliente")
     mediopago :  List[schema_medio.MedioPagoCombo]
     # turno_vencido: el turno SI existe (tieneturno=true) pero ya supero
@@ -59,8 +59,8 @@ class ValidacionTurno(BaseModel):
 class Clienteturno(BaseModel):
     id_cliente: Optional[int] = Field(None, alias="idCliente")
     id_persona: Optional[int] = Field(None, alias="idPersona")
-    cod_tit: str = Field(alias="codTit", max_length=50)
-    nom_cliente: str = Field(alias="nombreCompleto", max_length=100)
+    cod_tit: str = Field(alias="codTit")
+    nom_cliente: str = Field(alias="nombreCompleto")
     
     model_config = ConfigDict(
     from_attributes=True,  
@@ -69,7 +69,7 @@ class Clienteturno(BaseModel):
 class UltimaCajaxuser(BaseModel):
     id_turno : int = Field(alias="idturno")
     fec_doc: date = Field(alias="fecha")
-    estado :str = Field(alias="estado",max_length=10)
+    estado :str = Field(alias="estado")
 
     model_config = ConfigDict(
     from_attributes=True,
@@ -86,7 +86,7 @@ class PaginatedTurnoResponse(BaseModel):
 class TurnoPaginacion(BaseModel):
     id: int
     fec_doc: datetime = Field(alias="Fecha")
-    usuario: str = Field(alias="Usuario", max_length=16)
+    usuario: str = Field(alias="Usuario")
     imp_base: Decimal = Field(alias="ImpBase")
     status: bool = Field(alias="Status")
     caja: CajaSimple

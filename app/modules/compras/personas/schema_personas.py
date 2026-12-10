@@ -26,8 +26,8 @@ class PersonaDetalle(BaseModel):
 
 class PersonaSearch(BaseModel):
     id_persona: int = Field(alias="idPersona")
-    cod_tit: str = Field(alias="codTit", max_length=20)
-    nombre_completo: str = Field(alias="nombreCompleto", max_length=80)
+    cod_tit: str = Field(alias="codTit")
+    nombre_completo: str = Field(alias="nombreCompleto")
 
     class Config:
         from_attributes = True
@@ -35,8 +35,8 @@ class PersonaSearch(BaseModel):
 # Fila de la tabla en el modal "Seleccionar persona"
 class PersonaPaginacion(BaseModel):
     id_persona: int = Field(alias="idPersona")
-    cod_tit: str = Field(alias="codTit", max_length=50)
-    nombre_completo: str = Field(alias="nombreCompleto", max_length=120)
+    cod_tit: str = Field(alias="codTit")
+    nombre_completo: str = Field(alias="nombreCompleto")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)

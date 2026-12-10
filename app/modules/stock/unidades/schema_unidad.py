@@ -35,11 +35,11 @@ class UnidadResponse(UnidadBase):
 # Esquema para paginacion (fila de la tabla)
 class UnidadPaginacion(BaseModel):
     id: int
-    cod_unidad: str = Field(alias="codUnidad", max_length=10)
-    nom_unidad: str = Field(alias="nomUnidad", max_length=50)
-    es_paquete: str = Field(alias="esPaquete", max_length=2)
+    cod_unidad: str = Field(alias="codUnidad")
+    nom_unidad: str = Field(alias="nomUnidad")
+    es_paquete: str = Field(alias="esPaquete")
     convuni: int = Field(alias="convertUnidad")
-    cod_dian: Optional[str] = Field(None, alias="codDian", max_length=10)
+    cod_dian: Optional[str] = Field(None, alias="codDian")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
     model_config = ConfigDict(
@@ -58,8 +58,8 @@ class PaginatedUnidadResponse(BaseModel):
 # Esquema para combos en la pagina Web (usado hoy por articulos-stock vía /list)
 class UnidadCombo(BaseModel):
     id: int
-    cod_unidad: str = Field(alias="codUnidad", max_length=10)
-    nom_unidad: str = Field(alias="nomUnidad", max_length=50)
+    cod_unidad: str = Field(alias="codUnidad")
+    nom_unidad: str = Field(alias="nomUnidad")
 
     model_config = ConfigDict(
         from_attributes=True,

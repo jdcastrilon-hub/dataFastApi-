@@ -11,8 +11,8 @@ class LogEntry(BaseModel):
 # Esquema para paginacion
 class CosteoBase(BaseModel):
     id : int
-    tipo_costeo: str = Field(alias="tipoCosteo", max_length=20)
-    nombre_costeo: str = Field(alias="nombreCosteo", max_length=50)    
+    tipo_costeo: str = Field(alias="tipoCosteo")
+    nombre_costeo: str = Field(alias="nombreCosteo")    
 
     model_config = ConfigDict(
         from_attributes=True,  

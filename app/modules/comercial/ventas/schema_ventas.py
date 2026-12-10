@@ -227,7 +227,7 @@ class VentaPaginacion(BaseModel):
     id_trans: int
     fec_doc: date = Field(alias="Fecha")
     nro_docum: Optional[int] = Field(None, alias="NumDocum")
-    documento: str = Field(alias="Documento", max_length=16)
+    documento: str = Field(alias="Documento")
     imp_total: Decimal = Field(alias="Importe")
     cliente: ClienteSimple
     bodega: Optional[BodegaSimple] = None

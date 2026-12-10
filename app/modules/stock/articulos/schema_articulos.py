@@ -83,8 +83,8 @@ class Negocio(BaseModel):
 class ArticuloSearchCodigoBarra(BaseModel):
     id_articulo: int = Field(alias="idArticulo")
     id_codbarra: int = Field(alias="idCodBarra")
-    cod_articulo: str = Field(alias="codArticulo", max_length=20)
-    nom_articulo: str = Field(alias="nomArticulo", max_length=80)
+    cod_articulo: str = Field(alias="codArticulo")
+    nom_articulo: str = Field(alias="nomArticulo")
     maneja_lote: bool = Field(False, alias="manejaLote")
     # false = servicio: las pantallas de venta no le piden ni validan stock
     maneja_inventario: bool = Field(True, alias="manejaInventario")
@@ -94,8 +94,8 @@ class ArticuloSearchCodigoBarra(BaseModel):
 
 class ArticuloSearchCodigoStock(BaseModel):
     id_articulo: int = Field(alias="idArticulo")
-    cod_articulo: str = Field(alias="codArticulo", max_length=20)
-    nom_articulo: str = Field(alias="nomArticulo", max_length=80)
+    cod_articulo: str = Field(alias="codArticulo")
+    nom_articulo: str = Field(alias="nomArticulo")
     maneja_lote: bool = Field(False, alias="manejaLote")
     maneja_inventario: bool = Field(True, alias="manejaInventario")
 

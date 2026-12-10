@@ -44,7 +44,7 @@ class ConceptoCreate(ConceptoBase):
 # Esquema para paginacion
 class ConceptoPaginacion(BaseModel):
     id: int
-    nom_concepto: str = Field(alias="nomConcepto", max_length=100)
+    nom_concepto: str = Field(alias="nomConcepto")
     signo: int = Field(alias="signo")
     status: bool = Field(alias="status")
 
@@ -57,7 +57,7 @@ class ConceptoPaginacion(BaseModel):
 # asociados al usuario logueado, filtrados por signo (1=Ingreso/-1=Gasto).
 class ConceptoCombo(BaseModel):
     id: int = Field(alias="id")
-    nom_concepto: str = Field(alias="nomConcepto", max_length=100)
+    nom_concepto: str = Field(alias="nomConcepto")
     signo: int = Field(alias="signo")
     aplica_limit: bool = Field(alias="aplicaLimit")
     imp_limit: Optional[float] = Field(None, alias="impLimit")

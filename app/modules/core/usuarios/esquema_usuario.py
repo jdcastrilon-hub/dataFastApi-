@@ -48,8 +48,8 @@ class UsuarioCreate(UsuarioBase):
 class UsuarioResponse(BaseModel):
     id_usuario: int = Field(alias="idUsuario")
     id_persona: int = Field(alias="idPersona")
-    usuario: str = Field(alias="usuario", max_length=20)
-    nom_usuario: str = Field(alias="nomUsuario", max_length=100)
+    usuario: str = Field(alias="usuario")
+    nom_usuario: str = Field(alias="nomUsuario")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
     logs: List[LogEntry]
@@ -68,16 +68,16 @@ class UsuarioResponse(BaseModel):
 # Esquema usado por el autocompletar (combo-usuario, asignacion de cajas/conceptos, etc.)
 class UsuarioSearch(BaseModel):
     id_usuario: int = Field(alias="idUsuario")
-    usuario: str = Field(alias="usuario", max_length=20)
-    nom_usuario: str = Field(alias="nombreCompleto", max_length=100)
+    usuario: str = Field(alias="usuario")
+    nom_usuario: str = Field(alias="nombreCompleto")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 # Esquema para paginacion (lista de la pestaña Usuarios de Administracion)
 class UsuarioPaginacion(BaseModel):
     id_usuario: int = Field(alias="idUsuario")
-    usuario: str = Field(alias="usuario", max_length=20)
-    nom_usuario: str = Field(alias="nomUsuario", max_length=100)
+    usuario: str = Field(alias="usuario")
+    nom_usuario: str = Field(alias="nomUsuario")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
 
@@ -102,8 +102,8 @@ class MiPerfilRol(BaseModel):
 
 class MiPerfilResponse(BaseModel):
     id_usuario: int = Field(alias="idUsuario")
-    usuario: str = Field(alias="usuario", max_length=20)
-    nom_usuario: str = Field(alias="nomUsuario", max_length=100)
+    usuario: str = Field(alias="usuario")
+    nom_usuario: str = Field(alias="nomUsuario")
     persona: schema_personas.PersonaDetalle
     roles: List[MiPerfilRol] = Field(default=[])
     # Se devuelve para que el frontend la reenvie intacta en el PUT (el update

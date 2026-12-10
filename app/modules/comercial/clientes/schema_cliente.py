@@ -73,10 +73,10 @@ class ClienteResponse(BaseModel):
     id_emp: int = Field(alias="idEmp")
     id_cliente: int = Field(alias="idCliente")
     id_persona: int = Field(alias="idPersona")
-    cod_tit: str = Field(alias="codigoTitular", max_length=50)
-    nom_cliente: str = Field(alias="nomCliente", max_length=100)
+    cod_tit: str = Field(alias="codigoTitular")
+    nom_cliente: str = Field(alias="nomCliente")
     activo: bool = Field(alias="activo")
-    observacion: str = Field(alias="observacion", max_length=250)
+    observacion: str = Field(alias="observacion")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     logs: List[LogEntry]
     persona: schema_personas.PersonaDetalle
@@ -94,8 +94,8 @@ class ClienteResponse(BaseModel):
 class ClienteSearch(BaseModel):
     id_cliente: int = Field(alias="idCliente")
     id_persona: int = Field(alias="idPersona")
-    cod_tit: str = Field(alias="codTit", max_length=20)
-    nom_cliente: str = Field(alias="nombreCompleto", max_length=80)
+    cod_tit: str = Field(alias="codTit")
+    nom_cliente: str = Field(alias="nombreCompleto")
 
     class Config:
         from_attributes = True
@@ -104,8 +104,8 @@ class ClienteSearch(BaseModel):
 # Esquema para paginacion
 class ClientePaginacion(BaseModel):
     id_cliente: int = Field(alias="idCliente")
-    cod_tit: str = Field(alias="codigoTitular", max_length=50)
-    nom_cliente: str = Field(alias="nomCliente", max_length=100)
+    cod_tit: str = Field(alias="codigoTitular")
+    nom_cliente: str = Field(alias="nomCliente")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 

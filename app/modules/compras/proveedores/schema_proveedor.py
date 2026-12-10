@@ -57,12 +57,12 @@ class ProveedorResponse(BaseModel):
     id_emp: int = Field(alias="idEmp")
     id_proveedor: int = Field(alias="idProveedor")
     id_persona: int = Field(alias="idPersona")
-    cod_tit: str = Field(alias="codigoTitular", max_length=50)
-    razon_social: str = Field(alias="razonSocial", max_length=150)
-    regimen: str = Field(alias="regimen", max_length=20)
+    cod_tit: str = Field(alias="codigoTitular")
+    razon_social: str = Field(alias="razonSocial")
+    regimen: str = Field(alias="regimen")
     responsable_iva: bool = Field(alias="responsableIva")
     activo: bool = Field(alias="activo")
-    observacion: str = Field(alias="observacion", max_length=250)
+    observacion: str = Field(alias="observacion")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     logs: List[LogEntry]
     persona: schema_personas.PersonaDetalle
@@ -75,8 +75,8 @@ class ProveedorResponse(BaseModel):
 class ProveedorSearch(BaseModel):
     id_proveedor: int = Field(alias="idProveedor") 
     id_persona: int = Field(alias="idPersona") 
-    cod_tit: str = Field(alias="codTit", max_length=20)
-    razon_social: str = Field(alias="nombreCompleto", max_length=80)
+    cod_tit: str = Field(alias="codTit")
+    razon_social: str = Field(alias="nombreCompleto")
 
     class Config:
         from_attributes = True       
@@ -93,8 +93,8 @@ class PaginatedProveedorResponse(BaseModel):
     # Esquema para paginacion
 class ProveedorPaginacion(BaseModel):
     id_proveedor : int = Field(alias="idProveedor")
-    cod_tit: str = Field(alias="codTit", max_length=50)
-    razon_social: str = Field(alias="razonSocial", max_length=150)
+    cod_tit: str = Field(alias="codTit")
+    razon_social: str = Field(alias="razonSocial")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod",default=None)
   

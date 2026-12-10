@@ -11,8 +11,8 @@ class LogEntry(BaseModel):
 # Esquema para paginacion
 class ServicioBase(BaseModel):
     id : int
-    cod_servicio: str = Field(alias="codServicio", max_length=20)
-    nom_servicio: str = Field(alias="nomServicio", max_length=50)
+    cod_servicio: str = Field(alias="codServicio")
+    nom_servicio: str = Field(alias="nomServicio")
     maneja_inventario: bool = Field(True, alias="manejaInventario")
 
     model_config = ConfigDict(

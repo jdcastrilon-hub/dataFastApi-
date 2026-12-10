@@ -112,7 +112,7 @@ class NotaFacturaPaginacion(BaseModel):
     id_trans: int
     fec_doc: date = Field(alias="Fecha")
     nro_docum: Optional[int] = Field(None, alias="NumNota")
-    status: str = Field(alias="Status", max_length=2)
+    status: str = Field(alias="Status")
     imp_total: Decimal = Field(alias="Importe")
     cliente: "ClienteSimple"
     factura_origen: Optional["FacturaOrigenSimple"] = None
@@ -163,7 +163,7 @@ class ArticuloSimple(BaseModel):
 class FacturaOrigenBusqueda(BaseModel):
     id_trans: int = Field(alias="idTrans")
     nro_docum: int = Field(alias="nroDocum")
-    serie_docum: str = Field(alias="serie", max_length=8)
+    serie_docum: str = Field(alias="serie")
     fec_doc: date = Field(alias="fecDoc")
     imp_total: Decimal = Field(alias="impTotal")
 
@@ -179,12 +179,12 @@ class LineaDisponibleNotaCredito(BaseModel):
     id_codbarra: int = Field(alias="idCodBarra")
     id_lote: int = Field(alias="idLote")
     cod_lote: str = Field("", alias="codLote")
-    cod_articulo: str = Field(alias="codArticulo", max_length=50)
-    nom_articulo: str = Field(alias="nomArticulo", max_length=100)
+    cod_articulo: str = Field(alias="codArticulo")
+    nom_articulo: str = Field(alias="nomArticulo")
     maneja_lote: bool = Field(False, alias="manejaLote")
     cantidad_vendida: int = Field(alias="cantidadVendida")
     precio_unit: Decimal = Field(alias="precioUnit")
-    impuesto1: str = Field("", alias="impuesto1", max_length=6)
+    impuesto1: str = Field("", alias="impuesto1")
     id_tasaimp1: int = Field(0, alias="idTasaimp1")
     porc_tasa1: Decimal = Field(Decimal("0"), alias="porcTasa1")
 

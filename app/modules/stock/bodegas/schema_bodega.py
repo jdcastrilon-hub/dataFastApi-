@@ -28,10 +28,10 @@ class BodegaBase(BaseModel):
 # Esquema para paginacion
 class BodegaPaginacion(BaseModel):
     id : int
-    cod_bodega: str = Field(alias="codBodega", max_length=20)
-    nom_bodega: str = Field(alias="nomBodega", max_length=80)
+    cod_bodega: str = Field(alias="codBodega")
+    nom_bodega: str = Field(alias="nomBodega")
     principal: bool = Field(alias="bodegaPrincipal")
-    tiene_ubicaciones: str = Field(alias="manejaUbicaciones", max_length=2)
+    tiene_ubicaciones: str = Field(alias="manejaUbicaciones")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod",default=None)
 
@@ -53,9 +53,9 @@ class PaginatedBodegaResponse(BaseModel):
 # Esquema para combos en la pagina Web
 class BodegaCombo(BaseModel):
     id: int
-    cod_bodega: str = Field(alias="codBodega", max_length=20)
-    nom_bodega: str = Field(alias="nomBodega", max_length=80)   
-    tiene_ubicaciones: str = Field(alias="manejaUbicaciones", max_length=2)
+    cod_bodega: str = Field(alias="codBodega")
+    nom_bodega: str = Field(alias="nomBodega")   
+    tiene_ubicaciones: str = Field(alias="manejaUbicaciones")
     
 
     model_config = ConfigDict(

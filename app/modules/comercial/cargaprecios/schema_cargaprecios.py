@@ -30,13 +30,13 @@ class ResultadoCarga(BaseModel):
 
 # --- Esquemas para listar/ver cargas ya procesadas ---
 class ListaSimple(BaseModel):
-    nombre: str = Field(alias="nombre", max_length=100)
+    nombre: str = Field(alias="nombre")
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class ArticuloSimple(BaseModel):
-    cod_articulo: str = Field(alias="codArticulo", max_length=30)
-    nom_articulo: str = Field(alias="nomArticulo", max_length=100)
+    cod_articulo: str = Field(alias="codArticulo")
+    nom_articulo: str = Field(alias="nomArticulo")
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
@@ -54,12 +54,12 @@ class CargaPreciosBase(BaseModel):
     id_trans: Optional[int] = Field(None, alias="idTrans")
     id_emp: int = Field(alias="idEmpresa")
     id_lista: int = Field(alias="idLista")
-    documento: str = Field(alias="documento", max_length=10)
+    documento: str = Field(alias="documento")
     nro_docum: int = Field(alias="nroDocum")
     fecha_carga: datetime = Field(alias="fechaCarga")
-    observacion: Optional[str] = Field(None, alias="observacion", max_length=250)
-    nombre_archivo: Optional[str] = Field(None, alias="nombreArchivo", max_length=150)
-    vista: str = Field(alias="vista", max_length=16)
+    observacion: Optional[str] = Field(None, alias="observacion")
+    nombre_archivo: Optional[str] = Field(None, alias="nombreArchivo")
+    vista: str = Field(alias="vista")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
     detalles: List[DetalleCargaPreciosBase] = Field(default=[], alias="detalles")
     lista: Optional[ListaSimple] = None

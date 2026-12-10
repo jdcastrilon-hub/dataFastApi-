@@ -34,11 +34,11 @@ class MotivoDevolucionVentaResponse(MotivoDevolucionVentaBase):
 
 class MotivoDevolucionVentaPaginacion(BaseModel):
     id: int = Field(alias="id")
-    cod_motivo: str = Field(alias="motivo", max_length=10)
-    nom_motivo: str = Field(alias="nombreMotivo", max_length=80)
+    cod_motivo: str = Field(alias="motivo")
+    nom_motivo: str = Field(alias="nombreMotivo")
     devuelve_dinero: bool = Field(alias="devuelveDinero")
     afecta_stock: bool = Field(alias="afectaStock")
-    activo: str = Field(alias="activo", max_length=2)
+    activo: str = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
@@ -54,8 +54,8 @@ class PaginatedMotivoDevolucionVentaResponse(BaseModel):
 
 class MotivoDevolucionVentaCombo(BaseModel):
     id: int = Field(alias="idMotivo")
-    cod_motivo: str = Field(alias="codMotivo", max_length=10)
-    nom_motivo: str = Field(alias="nomMotivo", max_length=80)
+    cod_motivo: str = Field(alias="codMotivo")
+    nom_motivo: str = Field(alias="nomMotivo")
     devuelve_dinero: bool = Field(alias="devuelveDinero")
     afecta_stock: bool = Field(alias="afectaStock")
 

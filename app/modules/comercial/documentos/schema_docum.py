@@ -44,10 +44,10 @@ class MDocumVentasCreate(MDocumVentasBase):
     pass
 
 class DocumentCombo(BaseModel):
-    documento: str = Field(alias="documento", max_length=16)
-    descripcion: str = Field(alias="descripcion", max_length=50)
-    serie_docum: str = Field(alias="serie", max_length=8)
-    secuencia: str = Field(alias="secuencia", max_length=50)
+    documento: str = Field(alias="documento")
+    descripcion: str = Field(alias="descripcion")
+    serie_docum: str = Field(alias="serie")
+    secuencia: str = Field(alias="secuencia")
     id_resolucion: int = Field(alias="idResolucion")
 
     model_config = ConfigDict(
@@ -64,12 +64,12 @@ class PaginatedDocumVentasResponse(BaseModel):
 
 class DocumVentasPaginacion(BaseModel):
     id_sucursal_emp: int = Field(alias="idSucursal")
-    documento: str = Field(alias="documento", max_length=16)
-    descripcion: str = Field(alias="descripcion", max_length=50)
-    serie_docum: str = Field(alias="serie", max_length=8)
-    clase_docum: str = Field(alias="clase", max_length=50)
-    aplica_pos: str = Field(alias="aplicaPos", max_length=2)
-    activo: str = Field(alias="activo", max_length=2)
+    documento: str = Field(alias="documento")
+    descripcion: str = Field(alias="descripcion")
+    serie_docum: str = Field(alias="serie")
+    clase_docum: str = Field(alias="clase")
+    aplica_pos: str = Field(alias="aplicaPos")
+    activo: str = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
     sucursal: Optional[SucursalSimple] = None
     resolucion: Optional[ResolucionSimple] = None

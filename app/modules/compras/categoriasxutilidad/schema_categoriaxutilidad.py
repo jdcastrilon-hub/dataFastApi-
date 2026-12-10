@@ -12,13 +12,13 @@ class LogEntry(BaseModel):
 
 # --- Esquemas auxiliares (solo lectura, ignorados al guardar) ---
 class CategoriaSimple(BaseModel):
-    nom_categoria: str = Field(alias="nomCategoria", max_length=50)
+    nom_categoria: str = Field(alias="nomCategoria")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class SubcategoriaSimple(BaseModel):
-    nom_subcategoria: str = Field(alias="nomSubcategoria", max_length=50)
+    nom_subcategoria: str = Field(alias="nomSubcategoria")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 

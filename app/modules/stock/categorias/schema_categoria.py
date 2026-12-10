@@ -11,8 +11,8 @@ class LogEntry(BaseModel):
 # Esquema para paginacion
 class CategoriaPaginacion(BaseModel):
     id : int
-    cod_categoria: str = Field(alias="categoria", max_length=20)
-    nom_categoria: str = Field(alias="nomCategoria", max_length=80)
+    cod_categoria: str = Field(alias="categoria")
+    nom_categoria: str = Field(alias="nomCategoria")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod",default=None)
     estado: bool = Field(alias="estado",default=False)
 
@@ -63,12 +63,12 @@ class CategoriaCreate(CategoriaBase):
 # --- Combos (usados por selects de otros formularios, ej. Utilidad x Categoria) ---
 class CategoriaCombo(BaseModel):
     id: int
-    nom_categoria: str = Field(alias="nomCategoria", max_length=50)
+    nom_categoria: str = Field(alias="nomCategoria")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 class SubcategoriaCombo(BaseModel):
     id: int
-    nom_subcategoria: str = Field(alias="nomSubcategoria", max_length=50)
+    nom_subcategoria: str = Field(alias="nomSubcategoria")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)

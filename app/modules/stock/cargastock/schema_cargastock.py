@@ -35,16 +35,16 @@ class ResultadoCarga(BaseModel):
 
 # --- Esquemas para listar/ver cargas ya procesadas ---
 class BodegaSimple(BaseModel):
-    nom_bodega: str = Field(alias="nomBodega", max_length=80)
+    nom_bodega: str = Field(alias="nomBodega")
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 class EstadoSimple(BaseModel):
-    cod_estado: str = Field(alias="codEstado", max_length=20)
+    cod_estado: str = Field(alias="codEstado")
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 class ArticuloSimple(BaseModel):
-    cod_barra: str = Field(alias="codArticulo", max_length=50)
-    ref_barra: str = Field(alias="nomArticulo", max_length=100)
+    cod_barra: str = Field(alias="codArticulo")
+    ref_barra: str = Field(alias="nomArticulo")
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 class DetalleCargaStockBase(BaseModel):
@@ -68,12 +68,12 @@ class CargaStockBase(BaseModel):
     id_bodega: int = Field(alias="idBodega")
     id_estado: int = Field(alias="idEstado")
     id_proveedor: int = Field(alias="idProveedor")
-    documento: str = Field(alias="documento", max_length=10)
+    documento: str = Field(alias="documento")
     nro_docum: int = Field(alias="nroDocum")
     fecha_movimiento: datetime = Field(alias="fechaMovimiento")
-    observacion: Optional[str] = Field(None, alias="observacion", max_length=250)
-    nombre_archivo: Optional[str] = Field(None, alias="nombreArchivo", max_length=150)
-    vista: str = Field(alias="vista", max_length=16)
+    observacion: Optional[str] = Field(None, alias="observacion")
+    nombre_archivo: Optional[str] = Field(None, alias="nombreArchivo")
+    vista: str = Field(alias="vista")
     fecha_mod: Optional[datetime] = Field(None, alias="fechaMod")
     detalles: List[DetalleCargaStockBase] = Field(default=[], alias="detalles")
     logs: List[LogEntry] = []

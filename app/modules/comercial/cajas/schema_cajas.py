@@ -52,8 +52,8 @@ class CajaCreate(CajaBase):
 # Esquema para combos en la pagina Web
 class CajaCombo(BaseModel):
     id : int = Field(alias="idCaja")
-    cod_caja: str = Field(alias="codCaja", max_length=15)
-    nom_caja: str = Field(alias="nomCaja", max_length=100)
+    cod_caja: str = Field(alias="codCaja")
+    nom_caja: str = Field(alias="nomCaja")
     imp_base_sugerida: Optional[Decimal] = Field(None, alias="impBaseSugerida")
 
     model_config = ConfigDict(
@@ -71,8 +71,8 @@ class PaginatedCajaResponse(BaseModel):
 
 class CajaPaginacion(BaseModel):
     id: int
-    cod_caja: str = Field(alias="codCaja", max_length=15)
-    nom_caja: str = Field(alias="nomCaja", max_length=100)
+    cod_caja: str = Field(alias="codCaja")
+    nom_caja: str = Field(alias="nomCaja")
     cajapos: bool = Field(alias="cajaPos")
     status: bool = Field(alias="status")
     sucursal: Optional[SucursalSimple] = None

@@ -11,8 +11,8 @@ class LogEntry(BaseModel):
 # Esquema Lista
 class EmpresaListaCombo(BaseModel):
     id_emp: int = Field(alias="id_emp") 
-    nom_emp: str = Field(alias="nomEmp", max_length=20)
-    razon_social: str = Field(alias="razonSocial", max_length=80)
+    nom_emp: str = Field(alias="nomEmp")
+    razon_social: str = Field(alias="razonSocial")
 
     model_config = ConfigDict(
         from_attributes=True,  
@@ -22,8 +22,8 @@ class EmpresaListaCombo(BaseModel):
 #Esquema empresas con lista de negocios
 class EmpresaListaByNegocios(BaseModel):
     id_emp: int = Field(alias="id_emp") 
-    nom_emp: str = Field(alias="nomEmp", max_length=50)
-    razon_social: str = Field(alias="razonSocial", max_length=80)
+    nom_emp: str = Field(alias="nomEmp")
+    razon_social: str = Field(alias="razonSocial")
     negocios: List[ListaNegocios] = Field(default=[], alias="negocios")
    
     model_config = ConfigDict(
@@ -33,8 +33,8 @@ class EmpresaListaByNegocios(BaseModel):
 
 class ListaNegocios(BaseModel):
     id: Optional[int] = Field(alias="id")
-    cod_negocio:  str = Field(alias="codNegocio", max_length=20)
-    nom_negocio:  str = Field(alias="nomNegocio", max_length=100)
+    cod_negocio:  str = Field(alias="codNegocio")
+    nom_negocio:  str = Field(alias="nomNegocio")
 
     model_config = ConfigDict(
         from_attributes=True,

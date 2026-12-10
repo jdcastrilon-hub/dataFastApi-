@@ -42,8 +42,8 @@ class BancoBase(BaseModel):
 # Esquema para paginacion
 class BancoPaginacion(BaseModel):
     id: int
-    cod_banco: str = Field(alias="codBanco", max_length=10)
-    nom_banco: str = Field(alias="nomBanco", max_length=100)
+    cod_banco: str = Field(alias="codBanco")
+    nom_banco: str = Field(alias="nomBanco")
     activo: bool = Field(alias="activo")
     fecha_mod: Optional[datetime] = Field(alias="fechaMod", default=None)
 
@@ -70,8 +70,8 @@ class BancoResponse(BancoBase):
 # Esquema para combos en la pagina Web (ej. seleccion de banco en Medio de Pago)
 class BancoCombo(BaseModel):
     id: int = Field(alias="idBanco")
-    cod_banco: str = Field(alias="codBanco", max_length=10)
-    nom_banco: str = Field(alias="nomBanco", max_length=100)
+    cod_banco: str = Field(alias="codBanco")
+    nom_banco: str = Field(alias="nomBanco")
 
     model_config = ConfigDict(
         from_attributes=True,

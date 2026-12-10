@@ -182,8 +182,8 @@ class filtrosgeneralesxempresa(BaseModel):
 
 class NegogocioSchema(BaseModel):
     id: Optional[int] = Field(alias="idNegocio")
-    cod_negocio: str = Field(alias="CodNegocio", max_length=10)
-    nom_negocio: str = Field(alias="NomNegocio", max_length=100)
+    cod_negocio: str = Field(alias="CodNegocio")
+    nom_negocio: str = Field(alias="NomNegocio")
 
     model_config = ConfigDict(
         from_attributes=True,  
@@ -192,8 +192,8 @@ class NegogocioSchema(BaseModel):
 
 class CategoriaSchema(BaseModel):
     id: Optional[int] = Field(alias="id")
-    cod_categoria: str = Field(alias="codCategoria", max_length=20)
-    nom_categoria: str = Field(alias="nomCategoria", max_length=20)
+    cod_categoria: str = Field(alias="codCategoria")
+    nom_categoria: str = Field(alias="nomCategoria")
     subcategorias: List[SubcategoriaSchema] =  Field(default=[], alias="subCategorias")
 
     model_config = ConfigDict(
@@ -203,8 +203,8 @@ class CategoriaSchema(BaseModel):
 
 class SubcategoriaSchema(BaseModel):
     id: Optional[int] = Field(alias="id")
-    cod_subcategoria:  str = Field(alias="codSubCategoria", max_length=20)
-    nom_subcategoria:  str = Field(alias="nomSubCategoria", max_length=50)
+    cod_subcategoria:  str = Field(alias="codSubCategoria")
+    nom_subcategoria:  str = Field(alias="nomSubCategoria")
 
     model_config = ConfigDict(
         from_attributes=True,  
