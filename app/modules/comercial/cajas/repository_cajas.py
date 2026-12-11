@@ -4,12 +4,29 @@ from sqlalchemy import String, cast, desc, or_, text
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session , joinedload
 from app.exceptions import TransaccionValidationError
+from app.core.numeradores import repository_numerador
 from . import model_cajas, schema_cajas
 
 MAX_LOGS_AUDITORIA = 10
 
+# Codigo del numerador (por empresa) que identifica el consecutivo de cod_caja
+CODIGO_NUMERADOR_CAJA = "CAJA"
+
 def _limitar_logs(logs: list) -> list:
     return logs[-MAX_LOGS_AUDITORIA:]
+
+def _obtener_cod_caja(db: Session, id_emp: int, cod_caja_manual: str | None) -> str | None:
+    """
+    Asigna el codCaja desde el numerador de la empresa (2 digitos, ver
+    docs/tecnica/specs/core/autonumeracion-catalogos.md). Si la empresa tiene
+    "requiere_consecutivo" en False, respeta lo que haya enviado el formulario
+    (modo manual) - mismo criterio que _obtener_cod_bodega.
+    """
+    siguiente = repository_numerador.siguiente_numerador(db, id_emp, CODIGO_NUMERADOR_CAJA)
+    if siguiente is None:
+        return cod_caja_manual
+
+    return repository_numerador.formatear_numerador(siguiente, longitud=2)
 
 def _validar_estado_venta(db: Session, id_emp: int, cajapos: bool, id_estado: int) -> None:
     """
@@ -97,8 +114,8 @@ def update_caja(db: Session, id: int, obj: schema_cajas.CajaCreate):
 
         _validar_estado_venta(db, db_caja.id_emp, obj.cajapos, obj.id_estado)
 
+        # cod_caja no se toca: se asigna al crear y no cambia
         db_caja.id_sucursal_emp = obj.id_sucursal_emp
-        db_caja.cod_caja = obj.cod_caja
         db_caja.nom_caja = obj.nom_caja
         db_caja.cajapos = obj.cajapos
         db_caja.horas_turno = obj.horas_turno
@@ -147,11 +164,14 @@ def create_caja(db: Session, obj: schema_cajas.CajaCreate):
     logs_dict = _limitar_logs([log.model_dump() for log in obj.logs])
     _validar_estado_venta(db, obj.id_emp, obj.cajapos, obj.id_estado)
     validar_cuenta_imputable(db, obj.id_emp, obj.id_cuenta, "La cuenta contable de la caja")
+    # El numerador confirma su propio commit: se pide despues de validar (para no
+    # gastar numeros) y antes de agregar nada a la sesion.
+    cod_caja = _obtener_cod_caja(db, obj.id_emp, obj.cod_caja)
     # 1. Crear el objeto principal
     db_caja = model_cajas.MCaja(
         id_emp=obj.id_emp,
         id_sucursal_emp=obj.id_sucursal_emp,
-        cod_caja=obj.cod_caja,
+        cod_caja=cod_caja,
         nom_caja=obj.nom_caja,
         cajapos=obj.cajapos,
         horas_turno=obj.horas_turno,

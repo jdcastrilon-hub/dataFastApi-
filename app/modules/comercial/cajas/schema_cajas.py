@@ -21,7 +21,7 @@ class CajaBase(BaseModel):
     id: Optional[int] = Field(None, alias="id")
     id_emp : int  = Field(alias="idEmp")
     id_sucursal_emp: int = Field(alias="idSucursal")
-    cod_caja: str = Field(alias="codCaja", max_length=15)
+    cod_caja: str = Field(alias="codCaja")
     nom_caja: str = Field(alias="nomCaja", max_length=100)
     cajapos: bool = Field(alias="cajaPos")
     # Solo aplica cuando cajapos=true - maximas horas que un turno de esta caja
@@ -46,7 +46,9 @@ class CajaBase(BaseModel):
     populate_by_name=True)
 
 class CajaCreate(CajaBase):
-    pass
+    # El codigo lo genera el sistema al crear (ver repository_cajas._obtener_cod_caja) y no cambia al
+    # editar. Solo se usa lo que llegue aqui si la empresa tiene "requiere_consecutivo" apagado.
+    cod_caja: Optional[str] = Field(None, alias="codCaja", max_length=15)
 
 
 # Esquema para combos en la pagina Web
