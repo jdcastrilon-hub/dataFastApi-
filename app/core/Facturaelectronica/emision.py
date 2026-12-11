@@ -100,9 +100,12 @@ def _marcar_enviando(s: Session, filas: List[FacturaElectronica]) -> List[_Tarea
 
 def _reclamar_una(id_emp: int, id_trans: int, origen: str = "DIRECTA") -> Optional[_Tarea]:
     with SessionLocal() as s:
-        fila = s.query(FacturaElectronica).filter(
+        fila = s.query(FacturaElectronica).join(
+            FacturacionElectronicaConf, FacturacionElectronicaConf.id_emp == FacturaElectronica.id_emp).filter(
+            FacturacionElectronicaConf.activo.is_(True),
             FacturaElectronica.id_emp == id_emp, FacturaElectronica.id_trans == id_trans,
-            FacturaElectronica.estado == "PENDIENTE").with_for_update(skip_locked=True).first()
+            FacturaElectronica.estado == "PENDIENTE").with_for_update(
+            of=FacturaElectronica, skip_locked=True).first()
         tarea = _marcar_enviando(s, [fila])[0] if fila else None
         if tarea is not None:
             tarea.origen = origen

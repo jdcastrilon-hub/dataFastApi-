@@ -32,6 +32,18 @@ def get_conf(db: Session, id_emp: int) -> Optional[models.FacturacionElectronica
 CODIGOS_PENDIENTE_DE_CONFIRMAR = ("INCIERTO", "EN_DIAN", "REQUIERE_REVISION")
 
 
+def exigir_facturacion_activa(db: Session, id_emp: int) -> None:
+    """Con el interruptor apagado la empresa no envia nada a la DIAN, tampoco reenvios de documentos
+    que quedaron sin resolver (se conservan y se pueden enviar al volver a activarla)."""
+    from fastapi import HTTPException
+
+    conf = get_conf(db, id_emp)
+    if conf is None or not conf.activo:
+        raise HTTPException(
+            status_code=400,
+            detail="La facturación electrónica está desactivada en esta empresa: actívala para enviar facturas.")
+
+
 def motivo_no_editable(estado: Optional[str], codigo_error: Optional[str]) -> Optional[str]:
     """None si la venta se puede editar; si no, el motivo en lenguaje del usuario."""
     if estado in ("ENVIANDO", "VALIDADA"):
@@ -133,6 +145,8 @@ def respuesta_conf(db: Session, id_emp: int) -> schemas.ConfFERespuesta:
 
     respuesta = schemas.ConfFERespuesta.model_validate(conf)
     respuesta.credenciales_configuradas = conf.credenciales_configuradas
+    respuesta.pendientes_envio = db.query(models.FacturaElectronica).filter(
+        models.FacturaElectronica.id_emp == id_emp, models.FacturaElectronica.estado != "VALIDADA").count()
     if conf.credenciales_configuradas:
         try:
             respuesta.usuario_credencial = descifrar_json(conf.credenciales).get("usuario")
@@ -207,6 +221,7 @@ def reencolar(db: Session, id_emp: int, id_trans: int, usuario: Optional[str] = 
       su codigo: si era INCIERTO / EN_DIAN se CONSULTA al proveedor antes de reenviar (nunca duplica)."""
     from fastapi import HTTPException
 
+    exigir_facturacion_activa(db, id_emp)
     fila = db.query(models.FacturaElectronica).filter(
         models.FacturaElectronica.id_emp == id_emp, models.FacturaElectronica.id_trans == id_trans
     ).with_for_update().first()

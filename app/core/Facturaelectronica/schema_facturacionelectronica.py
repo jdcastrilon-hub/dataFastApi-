@@ -100,6 +100,8 @@ class ConfFERespuesta(BaseModel):
     # Cuenta con la que se conecta (dato no secreto, para reconocerla en pantalla)
     usuario_credencial: Optional[str] = Field(None, alias="usuarioCredencial")
     proveedor: Optional[ProveedorFECombo] = None
+    # Facturas electronicas que aun no acepta la DIAN (se avisa al apagar el interruptor)
+    pendientes_envio: int = Field(0, alias="pendientesEnvio")
     logs: List[LogEntry] = Field(default=[])
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True)

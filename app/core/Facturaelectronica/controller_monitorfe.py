@@ -105,6 +105,7 @@ def eliminar_en_proveedor(
     en el proveedor la factura SIN validar y la reenvia. Nunca se hace sola. No se sabe si el proveedor reutiliza el
     consecutivo de una factura eliminada sin validar."""
     verificar_permiso(db, contexto.usuario.id_usuario, contexto.id_emp, MENU_CODIGO, "EDITAR")
+    repo.exigir_facturacion_activa(db, contexto.id_emp)
     fila = repo.get_cola(db, contexto.id_emp, id_trans)
     if fila is None:
         raise HTTPException(status_code=404, detail="Esta venta no tiene factura electrónica.")
