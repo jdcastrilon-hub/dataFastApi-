@@ -143,6 +143,7 @@ Cosas que fallaron la primera vez y cómo evitarlas:
 | Primer arranque de la API con «Falta la variable DATABASE_URL» | Se desplegó antes de guardar las variables | Guardar cada pestaña (**Save**) antes de **Deploy** |
 | El repositorio no se podía leer | Pestaña **Github** (pide un token) en lugar de **Git** | Pestaña **Git** con la dirección SSH (`git@github.com:…`), **Build Path** `/` y la llave de despliegue **de cada servicio** agregada al repositorio correspondiente |
 | `DATABASE_URL` no funcionaba | Easypanel la muestra como `postgres://…` | Debe empezar por `postgresql://` |
+| Una venta hecha de noche (después de las 7 pm) quedó con la fecha del día siguiente (2026-12-11) | El Postgres de Docker arranca en **UTC** y todo el sistema da por hecho **America/Bogota** (`current_date`, fechas de documentos, vigencia de resoluciones) | La API y el worker fijan `America/Bogota` en cada conexión (`app/database.py`; se puede cambiar con la variable `DB_TIMEZONE`). Verificar con `select current_setting('TimeZone'), now(), current_date;` |
 
 **Cambiar la contraseña de la base** sin verla ni teclearla: el servidor la genera, la prueba y muestra la línea
 `DATABASE_URL` completa, para copiarla desde la terminal (nunca al chat) a la API:
