@@ -66,6 +66,7 @@ from app.modules.comercial.documentos.controller_docum import router as documven
 from app.modules.comercial.resoluciones.controller_resolucion import router as resoluciones
 from app.core.Facturaelectronica.controller_facturacionelectronica import router as facturacionelectronica
 from app.core.Facturaelectronica.controller_monitorfe import router as monitorfe
+from app.core.correo.controller_correo import router as correoempresa, router_plataforma as correoplataforma
 from app.modules.comercial.monitoroperaciones.controller_monitor import router as monitoroperaciones
 from app.modules.tesoreria.conceptos.controller_conceptos import router as conceptos
 from app.modules.tesoreria.catalogos.bancos.controller_banco import router as bancos
@@ -156,6 +157,8 @@ app.include_router(bodegas)
 app.include_router(sucursales)
 app.include_router(categorias)
 app.include_router(empresas)
+app.include_router(correoempresa)
+app.include_router(correoplataforma)
 app.include_router(negocios)
 app.include_router(articulos)
 app.include_router(unidades)
