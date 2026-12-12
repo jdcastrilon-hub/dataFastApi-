@@ -29,6 +29,9 @@ def get_conf(db: Session, id_emp: int) -> Optional[models.FacturacionElectronica
 # Una factura que quiza la DIAN ya acepto no se edita: ni la enviada/validada, ni la pendiente de confirmar
 # (su envio pudo haberse perdido pero haber llegado). Lo que fallo y nunca se acepto (datos incompletos,
 # rechazo, reintento transitorio) si se corrige editando la venta.
+# Intentos automaticos por factura: pasado este numero el worker deja de tomarla y queda para revision manual
+# (el boton «Reenviar» del monitor reinicia el contador). Reintentar sin limite gasta llamadas al proveedor y no arregla nada.
+MAX_INTENTOS_AUTOMATICOS = 10
 CODIGOS_PENDIENTE_DE_CONFIRMAR = ("INCIERTO", "EN_DIAN", "REQUIERE_REVISION")
 
 
@@ -235,6 +238,7 @@ def reencolar(db: Session, id_emp: int, id_trans: int, usuario: Optional[str] = 
     estado_anterior, codigo_anterior = fila.estado, fila.codigo_error
     if fila.estado in ("ERROR_DATOS", "RECHAZADA"):
         fila.intentos, fila.codigo_error, fila.ultimo_error = 0, None, None
+    fila.intentos = 0                      # un reenvio manual reinicia el tope de intentos automaticos
     fila.estado = "PENDIENTE"
     fila.proximo_intento = func.now()
     fila.fecha_mod = func.now()

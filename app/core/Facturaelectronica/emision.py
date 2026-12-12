@@ -39,7 +39,14 @@ ESPERA_BASE_SEG = 30                    # reintento transitorio: 30 s, 60 s, 120
 ESPERA_MAX_SEG = 30 * 60
 ESPERA_CREDENCIALES_SEG = 15 * 60       # credenciales o configuracion invalidas: no se arregla reintentando
 ESPERA_PAQUETE_SEG = 30 * 60            # paquete de documentos agotado
-ESPERA_EN_DIAN_SEG = 120                # el proveedor la tiene pendiente de validar en la DIAN
+ESPERA_EN_DIAN_SEG = 120                # el proveedor la tiene pendiente de validar en la DIAN (primer intento)
+# Esperas crecientes cuando el proveedor la tiene pendiente (o hay otro documento pendiente que la bloquea): reintentar cada
+# 2 minutos no la destraba, solo gasta llamadas. Intento n usa el elemento n-1; el ultimo se repite.
+ESPERAS_EN_DIAN_SEG = (120, 120, 300, 300, 600, 900, 1800)
+MAX_INTENTOS = repo.MAX_INTENTOS_AUTOMATICOS
+# Estos codigos no son fallas de la factura (credenciales, configuracion, paquete): no consumen intentos, para que
+# al corregirlos el worker retome todo solo.
+CODIGOS_SIN_TOPE = frozenset({"CREDENCIALES", "CONFIGURACION", "PAQUETE_AGOTADO"})
 TOPE_EN_DIAN_HORAS = 2                  # pasado este tiempo se marca para revision (sigue reintentando despacio)
 RECUPERAR_ENVIANDO_MIN = 10             # una fila ENVIANDO mas de esto se asume atascada
 TIMEOUT_DIRECTA_SEG = 30.0
@@ -49,6 +56,10 @@ PAUSA_ENTRE_ENVIOS_SEG = 1.0            # ~60 por minuto: bajo el limite de 80/m
 # Si la fila quedo en uno de estos codigos, antes de enviar se CONSULTA al proveedor: la factura pudo haber
 # quedado creada (timeout al emitir) o estar pendiente en la DIAN.
 CODIGOS_A_RECONCILIAR = frozenset({"INCIERTO", "EN_DIAN", "REQUIERE_REVISION"})
+
+
+def _espera_en_dian(intentos: int) -> int:
+    return ESPERAS_EN_DIAN_SEG[min(max(intentos, 1), len(ESPERAS_EN_DIAN_SEG)) - 1]
 
 
 def _backoff(intentos: int) -> int:
@@ -104,7 +115,7 @@ def _reclamar_una(id_emp: int, id_trans: int, origen: str = "DIRECTA") -> Option
             FacturacionElectronicaConf, FacturacionElectronicaConf.id_emp == FacturaElectronica.id_emp).filter(
             FacturacionElectronicaConf.activo.is_(True),
             FacturaElectronica.id_emp == id_emp, FacturaElectronica.id_trans == id_trans,
-            FacturaElectronica.estado == "PENDIENTE").with_for_update(
+            FacturaElectronica.estado == "PENDIENTE", FacturaElectronica.intentos < MAX_INTENTOS).with_for_update(
             of=FacturaElectronica, skip_locked=True).first()
         tarea = _marcar_enviando(s, [fila])[0] if fila else None
         if tarea is not None:
@@ -118,7 +129,7 @@ def _reclamar_lote(lote: int) -> List[_Tarea]:
         filas = s.query(FacturaElectronica).join(
             FacturacionElectronicaConf, FacturacionElectronicaConf.id_emp == FacturaElectronica.id_emp).filter(
             FacturacionElectronicaConf.activo.is_(True), FacturaElectronica.estado == "PENDIENTE",
-            FacturaElectronica.proximo_intento <= func.now()).order_by(
+            FacturaElectronica.intentos < MAX_INTENTOS, FacturaElectronica.proximo_intento <= func.now()).order_by(
             FacturaElectronica.proximo_intento).limit(lote).with_for_update(
             of=FacturaElectronica, skip_locked=True).all()
         return _marcar_enviando(s, filas) if filas else []
@@ -211,6 +222,7 @@ def _guardar(tarea: _Tarea, d: _Desenlace) -> None:
             log.warning("La fila %s ya no estaba ENVIANDO al guardar el resultado; se descarta", tarea.id)
             return
         espera: Optional[int] = None          # segundos hasta el proximo intento (solo si queda pendiente)
+        agotada = False                       # True si este intento fue el ultimo de los automaticos
         if d.payload:
             fila.payload = d.payload
         if d.respuesta is not None:
@@ -252,25 +264,36 @@ def _guardar(tarea: _Tarea, d: _Desenlace) -> None:
             fila.ultimo_error = (d.detalle or "")[:2000] or None
             codigo, espera = d.codigo, d.espera_seg
             if codigo == "EN_DIAN":
+                espera = _espera_en_dian(tarea.intentos)
                 vieja = s.execute(text(
                     f"SELECT creada_en < now() - interval '{TOPE_EN_DIAN_HORAS} hours' FROM t_facturaelectronica WHERE id = :i"),
                     {"i": tarea.id}).scalar()
                 if vieja:
                     fila.codigo_error, espera = "REQUIERE_REVISION", ESPERA_MAX_SEG
             if d.estado == "PENDIENTE":
+                if codigo in CODIGOS_SIN_TOPE:
+                    fila.intentos = max(0, (fila.intentos or 1) - 1)      # no es culpa de la factura: no gasta intentos
+                elif tarea.intentos >= MAX_INTENTOS:
+                    # Se acabaron los intentos automaticos: el worker ya no la toma; solo «Reenviar» desde el monitor
+                    agotada = True
+                    fila.codigo_error = "REQUIERE_REVISION"
                 fila.proximo_intento = func.now() + timedelta(seconds=espera or _backoff(tarea.intentos))
         detalle: Dict[str, Any] = {}
+        if agotada:
+            detalle["agotada"] = True
+            detalle["max_intentos"] = MAX_INTENTOS
         if d.via:
             detalle["reconciliada"] = True
         if d.estado == "VALIDADA" and d.exito is not None:
             detalle["numero"] = d.exito.numero_texto
             if fila.diferencia_total is not None:
                 detalle["diferencia_total"] = float(fila.diferencia_total)
-        elif d.estado == "PENDIENTE" and fila.proximo_intento is not None:
+        elif d.estado == "PENDIENTE" and fila.proximo_intento is not None and not agotada:
             detalle["espera_seg"] = espera or _backoff(tarea.intentos)
         repo.registrar_evento(
             s, tarea.id_emp, tarea.id_trans, tarea.id, "INTENTO", estado=fila.estado, codigo=fila.codigo_error,
-            mensaje=fila.ultimo_error or (f"Validada por la DIAN: {d.exito.numero_texto}" if d.estado == "VALIDADA" and d.exito else None),
+            mensaje=((fila.ultimo_error or "") + f" · Se agotaron los {MAX_INTENTOS} intentos automáticos: requiere revisión y se reenvía a mano desde el monitor."
+                     if agotada else None) or fila.ultimo_error or (f"Validada por la DIAN: {d.exito.numero_texto}" if d.estado == "VALIDADA" and d.exito else None),
             origen=tarea.origen, intento=tarea.intentos, duracion_ms=d.duracion_ms, http_estado=d.http, detalle=detalle or None)
         s.commit()
     log.info("factura electronica %s (%s) -> %s%s", tarea.reference_code, tarea.id, d.estado,

@@ -14,6 +14,7 @@ class FilaMonitorFE(BaseModel):
     estado: str
     codigo_error: Optional[str] = Field(None, alias="codigoError")
     intentos: int = 0
+    agotada: bool = False                              # PENDIENTE sin intentos automaticos: solo se reenvia a mano
     mensaje: Optional[str] = None
     numero: Optional[str] = None                       # numero fiscal (prefijo + numero) si ya se valido
     proximo_en_seg: Optional[int] = Field(None, alias="proximoEnSeg")   # solo PENDIENTE: segundos hasta el proximo intento
@@ -69,6 +70,8 @@ class DetalleFE(BaseModel):
     codigo_error: Optional[str] = Field(None, alias="codigoError")
     mensaje: Optional[str] = None
     intentos: int = 0
+    max_intentos: int = Field(10, alias="maxIntentos")  # tope de intentos automaticos
+    agotada: bool = False
     proveedor: Optional[str] = None
     numero: Optional[str] = None
     cufe: Optional[str] = None

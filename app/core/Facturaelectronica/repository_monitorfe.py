@@ -47,7 +47,9 @@ def get_pagina(db: Session, id_emp: int, page: int, size: int, estado: Optional[
     filas = db.execute(text(f"""
         SELECT e.id_trans, e.reference_code AS referencia, e.estado, e.codigo_error, e.intentos, e.ultimo_error AS mensaje,
                CASE WHEN e.numero_fiscal IS NOT NULL THEN COALESCE(e.prefijo_fiscal, '') || e.numero_fiscal::text END AS numero,
-               CASE WHEN e.estado = 'PENDIENTE' THEN GREATEST(extract(epoch FROM e.proximo_intento - now()), 0)::int END AS proximo_en_seg,
+               CASE WHEN e.estado = 'PENDIENTE' AND e.intentos < {repo.MAX_INTENTOS_AUTOMATICOS}
+                    THEN GREATEST(extract(epoch FROM e.proximo_intento - now()), 0)::int END AS proximo_en_seg,
+               (e.estado = 'PENDIENTE' AND e.intentos >= {repo.MAX_INTENTOS_AUTOMATICOS}) AS agotada,
                (extract(epoch FROM now() - e.creada_en) / 60)::int AS edad_min, e.creada_en, e.validada_en,
                f.imp_total AS total, f.vista
         FROM t_facturaelectronica e
@@ -106,6 +108,8 @@ def get_detalle(db: Session, id_emp: int, id_trans: int) -> Optional[Dict[str, A
     if fila is None:
         return None
     d = dict(fila)
+    d["max_intentos"] = repo.MAX_INTENTOS_AUTOMATICOS
+    d["agotada"] = d["estado"] == "PENDIENTE" and d["intentos"] >= repo.MAX_INTENTOS_AUTOMATICOS
     resolucion = None
     if d["resolucion_numero"]:
         partes = [f"Resolución {d['resolucion_numero']}"]
