@@ -101,7 +101,8 @@ class VentaRealizada(BaseModel):
     # Concatenacion serie_docum+nro_docum (ej. "FE52"), mismo calculo que
     # previsualizarNumerador()/ModoEdicion() usan en el formulario de venta.
     factura: str = Field(alias="factura")
-    fecha: date = Field(alias="fecha")
+    # Fecha y hora de la factura: t_facturas.fecha_mod (sin conversion de zona horaria)
+    fecha: datetime = Field(alias="fecha")
     nombre_cliente: str = Field(alias="cliente")
     # Nullable: una venta sin turno ni caja manual (dato historico inconsistente)
     # deja este campo sin resolver.

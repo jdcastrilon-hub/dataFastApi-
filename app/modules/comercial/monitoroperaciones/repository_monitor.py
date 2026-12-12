@@ -287,7 +287,7 @@ def generar_excel_ventasrealizadas(filas: list[dict]) -> BytesIO:
         celda.font = Font(bold=True)
 
     for fila_excel in ws.iter_rows(min_row=2, min_col=5, max_col=5):
-        fila_excel[0].number_format = "dd/mm/yyyy"
+        fila_excel[0].number_format = "dd/mm/yyyy hh:mm"
     for fila_excel in ws.iter_rows(min_row=2, min_col=8, max_col=8):
         fila_excel[0].number_format = "#,##0.00"
 
