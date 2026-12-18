@@ -112,6 +112,21 @@ def actualizar_mi_perfil(obj: esquema_usuario.MiPerfilUpdate, db: Session = Depe
         "data": None
     }
 
+@router.get("/mi-avatar", response_model=esquema_usuario.AvatarUsuario)
+def obtener_mi_avatar(contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Gato del usuario logueado (saludo del inicio y barra superior)."""
+    return {"avatar": contexto.usuario.avatar}
+
+@router.put("/mi-avatar")
+def cambiar_mi_avatar(obj: esquema_usuario.AvatarUsuario, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
+    """Autoservicio como mi-perfil: sin verificar_permiso y el usuario sale del JWT."""
+    repository_usuario.cambiar_mi_avatar(db, contexto.usuario.id_usuario, obj.avatar)
+    return {
+        "status": "success",
+        "message": "Avatar actualizado",
+        "data": None
+    }
+
 @router.put("/mi-clave")
 def cambiar_mi_clave(obj: esquema_usuario.CambioClave, db: Session = Depends(get_db), contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)):
     """Cambia la clave del usuario logueado. Sin verificar_permiso, igual que

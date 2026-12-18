@@ -17,6 +17,8 @@ class Usuario(Base):
     # a proposito: si es NULL, o el usuario ya no tiene acceso activo a ella, el
     # login cae al comportamiento anterior (primera empresa activa encontrada).
     id_emp_principal = Column(Integer, ForeignKey("public.md_empresas.id_emp"), nullable=True)
+    # Gato elegido (codigo, ver esquema_usuario.AvatarGato). NULL = no ha escogido; los dibujos viven en el frontend
+    avatar = Column(String(20), nullable=True)
     logs = Column(JSON, nullable=True)
     fecha_mod = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow)
 

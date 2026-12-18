@@ -1,7 +1,13 @@
 from pydantic import BaseModel, ConfigDict, Field
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from app.modules.compras.personas import schema_personas
+
+# Gatos disponibles: los mismos codigos de core/utils/avatares.ts en el frontend
+AvatarGato = Literal["clasico", "naranja", "negro", "gris", "siames", "calico", "esmoquin", "persa"]
+
+class AvatarUsuario(BaseModel):
+    avatar: Optional[AvatarGato] = None
 
 #Esquema para leer la varaiable Logs
 class LogEntry(BaseModel):

@@ -503,3 +503,11 @@ def asociar_existente(db: Session, id_emp: int, obj: esquema_usuario.AsociarUsua
 
     db.commit()
     return usuario
+
+
+def cambiar_mi_avatar(db: Session, id_usuario: int, avatar: str | None) -> None:
+    # fecha_mod se conserva: cambiar de gato no es modificar el usuario (la lista de Administracion ordena por ella)
+    db.query(model_usuario.Usuario).filter(model_usuario.Usuario.id_usuario == id_usuario).update(
+        {model_usuario.Usuario.avatar: avatar, model_usuario.Usuario.fecha_mod: model_usuario.Usuario.fecha_mod},
+        synchronize_session=False)
+    db.commit()
