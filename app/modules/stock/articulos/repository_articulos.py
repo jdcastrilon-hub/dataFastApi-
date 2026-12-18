@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 
 from fastapi import HTTPException
-from sqlalchemy import desc, exists, false, or_, select, text, true
+from sqlalchemy import desc, exists, false, func, or_, select, text, true
 from sqlalchemy.orm import Session , joinedload
 from . import model_articulos , schema_articulos
 from app.modules.contabilidad.common import validar_grupo_contable
@@ -155,6 +155,30 @@ def find_codigoBarra_by_query(db: Session, query: str, id_emp: int, solo_vendibl
             .limit(20)
             .all()
         )
+
+def find_vendibles_por_codigo_exacto(db: Session, codigo: str, id_emp: int):
+    """Articulos en venta de la empresa cuyo codigo de barras es exactamente `codigo` (lectura con pistola).
+    Normalmente es uno; si el codigo esta repetido devuelve todos para que el cajero escoja."""
+    return (
+        db.query(
+            model_articulos.CodigosBarra.id_articulo.label("idArticulo"),
+            model_articulos.CodigosBarra.id_codbarra.label("idCodBarra"),
+            model_articulos.CodigosBarra.cod_barra.label("codArticulo"),
+            model_articulos.CodigosBarra.ref_barra.label("nomArticulo"),
+            model_articulos.Articulo.maneja_lote.label("manejaLote"),
+            _maneja_inventario_del_tipo().label("manejaInventario")
+        )
+        .join(model_articulos.Articulo, model_articulos.Articulo.id_articulo == model_articulos.CodigosBarra.id_articulo)
+        .filter(
+            model_articulos.Articulo.id_emp == id_emp,
+            model_articulos.Articulo.activo_comercial == True,
+            model_articulos.CodigosBarra.estado == True,
+            func.lower(func.trim(model_articulos.CodigosBarra.cod_barra)) == codigo.strip().lower()
+        )
+        .order_by(model_articulos.CodigosBarra.ref_barra)
+        .limit(20)
+        .all()
+    )
 
 def find_articulos_by_query(db: Session, query: str, id_emp: int, solo_inventariables: bool = False):
         # Creamos el patrón para el LIKE: %query%

@@ -59,3 +59,25 @@ def get_venta_disponible(
     repository_articulos.validar_articulo_de_empresa(db, idArticulo, contexto.id_emp)
     repository_bodega.validar_bodega_de_empresa(db, idBodega, contexto.id_emp)
     return repository_serviciosIni.get_venta_disponible(db,idArticulo,idACodBarra, idBodega, idEstado, idLista)
+
+
+@router.get("/ventaPorCodigoBarra", response_model=list[schema_serviciosIni.ArticuloVentaPorCodigoResponse])
+def get_venta_por_codigo_barra(
+    idBodega: int,
+    idEstado: int,
+    codigo: str = Query(..., min_length=1, max_length=100),
+    idLista: int = 0,
+    db: Session = Depends(get_db),
+    contexto: security.ContextoUsuario = Depends(security.obtener_contexto_actual)
+):
+    """Lectura con pistola: busca por codigo de barras exacto y trae precio y stock en la misma llamada.
+    Lista vacia = el codigo no existe en la empresa; varios = codigo repetido, escoge el cajero."""
+    repository_bodega.validar_bodega_de_empresa(db, idBodega, contexto.id_emp)
+    articulos = [schema_serviciosIni.ArticuloVentaPorCodigoResponse(**fila._mapping)
+                 for fila in repository_articulos.find_vendibles_por_codigo_exacto(db, codigo, contexto.id_emp)]
+    if len(articulos) == 1:
+        unico = articulos[0]
+        filas = repository_serviciosIni.get_venta_disponible(db, unico.idArticulo, unico.idCodBarra, idBodega, idEstado, idLista)
+        if filas:
+            unico.disponible = schema_serviciosIni.StockDisponibleResponse(**filas[0])
+    return articulos

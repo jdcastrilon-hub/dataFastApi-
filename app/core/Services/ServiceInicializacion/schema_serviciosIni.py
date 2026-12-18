@@ -35,4 +35,16 @@ class StockDisponibleResponse(BaseModel):
     maneja_inventario: bool = Field(True, alias="manejaInventario")
 
     model_config = ConfigDict(populate_by_name=True)
+
+
+# Lectura con pistola en el POS: el articulo con su precio y stock en una sola respuesta.
+# `disponible` llega solo cuando el codigo corresponde a un unico articulo.
+class ArticuloVentaPorCodigoResponse(BaseModel):
+    idArticulo: int
+    idCodBarra: int
+    codArticulo: str
+    nomArticulo: Optional[str] = None
+    manejaLote: Optional[bool] = False
+    manejaInventario: Optional[bool] = True
+    disponible: Optional[StockDisponibleResponse] = None
  
