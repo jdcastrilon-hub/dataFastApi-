@@ -6,11 +6,13 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session , joinedload
 
 from app.core.Facturaelectronica import repository_facturacionelectronica
+from app.core.Facturaelectronica.constructor_documento import DOCUMENTO_CREDITO
 from app.core.Facturaelectronica.model_facturacionelectronica import FacturaElectronica
 from app.core.numeradores import repository_numerador
 from app.exceptions import TransaccionValidationError
 from app.modules.comercial.clientes import model_cliente
 from app.modules.comercial.documentos import repository_docum
+from app.modules.comercial.mediopago import model_medio
 from app.modules.comercial.turnos import model_turno, repository_turno
 from app.modules.stock.articulos import repository_articulos
 from . import models_ventas, schema_ventas
@@ -99,6 +101,32 @@ def get_venta_by_id(db: Session, id_trans: int, id_emp: int):
         for d in venta.detalles:
             d.maneja_inventario = d.id_articulo not in servicios
     return venta
+
+def _es_venta_a_credito(documento: str, vista: str) -> bool:
+    """Venta a credito de factura directa o de servicio. El POS no cambia: sigue cobrando en su turno."""
+    return documento == DOCUMENTO_CREDITO and vista != "VentaPOS"
+
+
+def _ajustar_pago(db: Session, obj: schema_ventas.ventaCreate, documento: str, vista: str) -> None:
+    """A credito no hay dinero: se ignora lo que mande el cliente (medios, turno, caja, recibido y vuelto) y queda
+    una sola linea con el medio «Credito» de la empresa (la factura electronica exige un medio de pago). La deuda
+    la anota sp_comercial_ventapos. De contado, el medio «Credito» no se puede usar."""
+    id_credito = db.query(model_medio.MedioPago.id).filter(
+        model_medio.MedioPago.id_emp == obj.id_emp, model_medio.MedioPago.es_credito.is_(True)).scalar()
+
+    if not _es_venta_a_credito(documento, vista):
+        if any(d.id_mediopago == id_credito for d in obj.detalles_pago):
+            raise HTTPException(status_code=400, detail="El medio de pago «Crédito» solo aplica a las ventas a crédito.")
+        return
+
+    if id_credito is None:
+        raise HTTPException(status_code=400, detail="La empresa no tiene el medio de pago «Crédito». Avisa al administrador.")
+    obj.id_turno = None
+    obj.id_caja = None
+    obj.imp_ingreso = Decimal("0")
+    obj.imp_vuelto = Decimal("0")
+    obj.detalles_pago = [schema_ventas.DetallePago(idMediopago=id_credito, importe=obj.imp_total)]
+
 
 def _validar_detalles_pago(obj: schema_ventas.ventaCreate):
     """La suma de las lineas de pago (uno o varios medios) debe cuadrar
@@ -214,6 +242,7 @@ def _misma_venta(existente: models_ventas.Factura, obj: schema_ventas.ventaCreat
 #(doble clic, reenvio tras perder la respuesta) y entonces NO se crea nada nuevo.
 # usuario_pos: usuario del token cuando es una factura POS (aplica el control de turno); None en venta directa.
 def create_venta(db: Session, obj: schema_ventas.ventaCreate, usuario_pos: str | None = None) :
+    _ajustar_pago(db, obj, obj.documento, obj.vista)
     _validar_detalles_pago(obj)
     try:
         # Idempotencia: el codigo lo emitio el servidor al abrir la pantalla. El candado
@@ -340,7 +369,6 @@ def create_venta(db: Session, obj: schema_ventas.ventaCreate, usuario_pos: str |
 # impacto en stock/costos de la version anterior antes de volver a llamar al SP,
 # ver project_data_comercial_module / project_data_crud_template).
 def update_venta(db: Session, id_trans: int, id_emp: int, obj: schema_ventas.ventaCreate, usuario: str):
-    _validar_detalles_pago(obj)
     try:
         bd_venta = db.query(models_ventas.Factura).filter(
             models_ventas.Factura.id_trans == id_trans,
@@ -348,6 +376,10 @@ def update_venta(db: Session, id_trans: int, id_emp: int, obj: schema_ventas.ven
         ).first()
         if not bd_venta:
             raise HTTPException(status_code=404, detail="Venta no encontrada")
+
+        # El documento no cambia al editar: el guardado decide si la venta es a credito
+        _ajustar_pago(db, obj, bd_venta.documento, bd_venta.vista)
+        _validar_detalles_pago(obj)
 
         # La vista guardada (no la que mande el cliente) decide: en POS se validan el turno actual y el nuevo.
         if bd_venta.vista == "VentaPOS":

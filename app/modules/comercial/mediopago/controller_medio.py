@@ -69,6 +69,8 @@ def eliminar_medio_pago(id: int, db: Session = Depends(get_db), contexto: securi
     existente = respository_medio.get_medio_pago_by_id(db, id=id)
     if existente is None or existente.id_emp != contexto.id_emp:
         raise HTTPException(status_code=404, detail="Medio de pago no encontrado")
+    if existente.es_credito:
+        raise HTTPException(status_code=400, detail="El medio de pago de las ventas a crédito no se puede eliminar.")
     success = respository_medio.delete_medio_pago(db, id=id)
     if not success:
         raise HTTPException(status_code=404, detail="Medio de pago no encontrado")

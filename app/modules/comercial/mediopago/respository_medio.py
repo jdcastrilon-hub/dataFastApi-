@@ -12,7 +12,7 @@ def _limitar_logs(logs: list) -> list:
 # Obtener todas las bodegas ordenadas de mayor a menor
 def get_medios_pago(db: Session, id_emp: int):
     return db.query(model_medio.MedioPago)\
-        .filter(model_medio.MedioPago.id_emp == id_emp)\
+        .filter(model_medio.MedioPago.id_emp == id_emp, model_medio.MedioPago.es_credito.is_(False))\
         .options(joinedload(model_medio.MedioPago.banco))\
         .order_by(model_medio.MedioPago.orden).all()
 
@@ -77,7 +77,8 @@ def update_medio_pago(db: Session, id: int, obj: schema_medio.MedioPagoCreate):
 
     db_medio.tipo = obj.tipo
     db_medio.orden = obj.orden
-    db_medio.id_banco = obj.id_banco
+    # El medio de credito nunca liquida en un banco
+    db_medio.id_banco = None if db_medio.es_credito else obj.id_banco
     db_medio.cod_dian = obj.cod_dian
     db_medio.id_cuenta = obj.id_cuenta
     db_medio.logs = _limitar_logs([log.model_dump() for log in obj.logs] if obj.logs else [])

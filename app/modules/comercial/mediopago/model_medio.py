@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, ForeignKey, Integer, String, DateTime, JSON
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, DateTime, JSON, false
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -21,6 +21,9 @@ class MedioPago(Base):
     cod_dian = Column(String(10), nullable=True)
     # Cuenta contable para medios SIN caja ni banco (credito, tarjeta por cobrar...): FK compuesta en la BD. Opcional.
     id_cuenta = Column(Integer, nullable=True)
+    # El medio «Credito» de la empresa (uno solo): lo pone el servidor en las ventas a credito y no se ofrece en
+    # los combos. No mueve caja ni banco; la deuda la anota sp_comercial_ventapos en la cartera.
+    es_credito = Column(Boolean, nullable=False, default=False, server_default=false())
     fecha_mod = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     logs = Column(JSON, nullable=True)
 

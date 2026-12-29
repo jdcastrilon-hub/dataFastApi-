@@ -222,7 +222,7 @@ def validar_turnoxusuario(db: Session, usuario: str, id_emp: int):
                 joinedload(model_turno.TAbrirTurno.caja)).first()
     
     mediopago = db.query(model_medio.MedioPago)\
-        .filter(model_medio.MedioPago.id_emp == id_emp)\
+        .filter(model_medio.MedioPago.id_emp == id_emp, model_medio.MedioPago.es_credito.is_(False))\
         .order_by(model_medio.MedioPago.orden).all()
 
     # 2. Si el turno existe, preparamos la respuesta con sus datos
